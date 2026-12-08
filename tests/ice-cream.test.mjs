@@ -29,6 +29,8 @@ assert.equal(model.filter(items, {supplier:'الامل'}).length, 41);
 assert.equal(model.filter(items, {query:'٩٥١٠٠٠٠٠٠١'})[0].code, '9510000001');
 assert.equal(model.money('٠٫٥'), '0.50');
 assert.equal(model.money('32.95'), '32.95');
+assert.equal(model.displayName('ايس كريم راوند80مل'), 'ايس كريم راوند 80 مل');
+assert.equal(model.displayName('آيس كريم 0.5لتر'), 'آيس كريم 0.5 لتر');
 assert.throws(() => model.money('1.005'), /صحيح/);
 assert.throws(() => model.money('-1'), /صحيح/);
 assert.throws(() => model.validate([items[0],items[0]]), /مكرر/);

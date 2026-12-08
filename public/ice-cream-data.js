@@ -27,6 +27,9 @@ window.IceCreamLists = (() => {
     const needle = normalize(query);
     return items.filter(item => (!supplier || item.supplier === supplier) && (!needle || normalize(item.name + ' ' + item.code + ' ' + item.supplier).includes(needle)));
   }
+  function displayName(value) {
+    return clean(value).replace(/([\u0621-\u064A])(?=[0-9٠-٩])/g, '$1 ').replace(/([0-9٠-٩])(?=[\u0621-\u064A])/g, '$1 ').replace(/\s+/g, ' ');
+  }
   function append(items, draft, generatedCode) {
     return validate([...items, {...draft, code:clean(draft.code) || generatedCode}]);
   }
@@ -65,5 +68,5 @@ window.IceCreamLists = (() => {
     }
     return validate(items);
   }
-  return {money, normalize, validate, append, filter, plan, fromWorkbook};
+  return {money, normalize, validate, displayName, append, filter, plan, fromWorkbook};
 })();

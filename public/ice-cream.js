@@ -2,7 +2,7 @@
 (() => {
   const el = id => document.getElementById(id), model = window.IceCreamLists, h = escapeHtml;
   const params = new URL(location.href).searchParams;
-  const data = {active:false, category:'icecream', brand:params.get('brand') === 'karaz' ? 'karaz' : 'nozha', perSection:params.get('rows') === '10' ? 10 : 9, mono:params.get('output') !== 'color', page:0, supplier:'', query:'', items:[], selected:new Set(), source:''};
+  const data = {active:false, category:'icecream', layout:Object.hasOwn(model.layouts, params.get('layout')) ? params.get('layout') : 'stacked', brand:params.get('brand') === 'karaz' ? 'karaz' : 'nozha', perSection:params.get('rows') === '10' ? 10 : 9, mono:params.get('output') !== 'color', page:0, supplier:'', query:'', items:[], selected:new Set(), source:''};
   let busy = false, loaded = false, loading, seed, seedVersion, logoId = 0, loadId = 0;
   const invalidPrices = new Set(), invalidBarcodes = new Set();
   const tab = document.createElement('button');
@@ -12,11 +12,13 @@
   const chickenTab = tab.cloneNode(); chickenTab.id = 'chilledChickenMode'; chickenTab.textContent = 'الدجاج المبرد'; document.querySelector('.mode-navigation').append(chickenTab);
   const categoryTitle = () => data.category === 'chicken' ? 'الدجاج المبرد' : 'الآيس كريم';
   const storageKey = () => data.category === 'chicken' ? 'pricedesk-chilled-chicken-v1' : 'pricedesk-ice-cream-v1';
+  const geometry = () => model.layouts[data.layout];
+  const sectionCount = () => geometry().columns * geometry().rows;
   const blankTemplate = () => loaded && data.category === 'chicken' && data.items.length === 0;
   const root = document.createElement('main'); root.id = 'iceCreamWorkspace'; root.className = 'ice-workspace'; root.dir = 'rtl'; root.hidden = true;
   root.innerHTML = `<header class="ice-intro"><div><h1>فورمة الآيس كريم — كرز ونزهة</h1><p>ثلاثة أعمدة طولية في ورقة A4: اسم الصنف، وتحته السعر والباركود.</p></div><span class="ice-intro-badge" dir="ltr">A4 · 3 × 70 mm</span></header>
   <div class="ice-layout"><aside class="ice-controls">
-    <section class="ice-control-block"><h2>العلامة التجارية</h2><div class="ice-brands" role="group" aria-label="شعار قائمة الآيس كريم"><button type="button" data-ice-brand="nozha" aria-pressed="true"><span class="brand-art nozha-art"><img src="assets/nozha.jpg" alt="شعار نزهة الأصلي"></span>نزهة</button><button type="button" data-ice-brand="karaz" aria-pressed="false"><span class="brand-art karaz-art"><img src="assets/karaz.jpg" alt="شعار كرز الأصلي"></span>كرز</button></div></section>
+    <section class="ice-control-block"><h2>طريقة عرض الأصناف</h2><div class="ice-layout-choice" role="group" aria-label="ست فورمات للأسعار">${Object.entries(model.layouts).map(([key, layout]) => `<button type="button" data-ice-layout="${key}" aria-pressed="${data.layout === key}">${layout.label}<br><small>${layout.description}</small></button>`).join('')}</div></section><section class="ice-control-block"><h2>العلامة التجارية</h2><div class="ice-brands" role="group" aria-label="شعار قائمة الآيس كريم"><button type="button" data-ice-brand="nozha" aria-pressed="true"><span class="brand-art nozha-art"><img src="assets/nozha.jpg" alt="شعار نزهة الأصلي"></span>نزهة</button><button type="button" data-ice-brand="karaz" aria-pressed="false"><span class="brand-art karaz-art"><img src="assets/karaz.jpg" alt="شعار كرز الأصلي"></span>كرز</button></div></section>
     <section class="ice-control-block"><h2>عدد الأصناف في كل عمود</h2><div class="ice-capacity" role="group" aria-label="سطور قسم الآيس كريم"><button type="button" data-ice-lines="9" aria-pressed="true"><strong>9</strong><span>أصناف في العمود</span></button><button type="button" data-ice-lines="10" aria-pressed="false"><strong>10</strong><span>أصناف في العمود</span></button></div><p id="iceCapacityNote"></p></section>
     <section class="ice-control-block"><h2>ألوان الطباعة</h2><div class="ice-output-colors" role="group" aria-label="ألوان قائمة الآيس كريم"><button type="button" data-ice-output="mono" aria-pressed="true">أبيض وأسود</button><button type="button" data-ice-output="color" aria-pressed="false">ألوان الشعار</button></div></section>
     <div class="ice-outputs"><button type="button" class="primary" id="iceTestPrint">طباعة ورقة واحدة فقط</button><div class="ice-single-section"><label for="iceSectionChoice">القسم المطلوب<select id="iceSectionChoice"></select></label><button type="button" class="secondary" id="iceSectionPrint">طباعة قسم واحد فقط</button><small>عمود واحد بنفس المقاس على ورقة A4.</small></div><button type="button" class="print-button" id="icePrint">طباعة جميع الصفحات المحددة</button><button type="button" class="secondary" id="iceDownload">تنزيل PDF</button><p class="ice-save-note">ورق A4 عمودي · الحجم الفعلي 100% · دون ملاءمة الصفحة.</p></div>
@@ -38,16 +40,16 @@
 
   function visible() { return model.filter(data.items, data); }
   function selected() { return visible().filter(item => data.selected.has(item.code)); }
-  function currentPlan() { return blankTemplate() ? {pages:[[0,1,2].map(() => ({supplier:'',items:[],blank:true}))], sections:3, items:0, perSection:data.perSection} : model.plan(selected(), data.perSection); }
+  function currentPlan() { return blankTemplate() ? {pages:[Array.from({length:sectionCount()}, () => ({supplier:'',items:[],blank:true}))], sections:sectionCount(), items:0, perSection:data.perSection} : model.plan(selected(), data.perSection, sectionCount()); }
   function status(message, error = false) { el('iceStatus').textContent = message; el('iceStatus').classList.toggle('is-error', error); }
   function save() {
     if (!loaded) return;
-    try { localStorage.setItem(storageKey(), JSON.stringify({seedVersion, items:data.items, selected:[...data.selected], source:data.source, brand:data.brand, perSection:data.perSection, mono:data.mono, supplier:data.supplier, query:data.query})); }
+    try { localStorage.setItem(storageKey(), JSON.stringify({seedVersion, items:data.items, selected:[...data.selected], source:data.source, brand:data.brand, perSection:data.perSection, mono:data.mono, layout:data.layout, supplier:data.supplier, query:data.query})); }
     catch { el('iceSaveNote').textContent = 'الطباعة متاحة، لكن تعذّر حفظ تعديلات هذه القائمة على هذا الجهاز.'; }
   }
   function updateUrl() {
     const url = new URL(location.href);
-    url.searchParams.set('view', data.category); url.searchParams.set('brand', data.brand);
+    url.searchParams.set('view', data.category); url.searchParams.set('layout', data.layout); url.searchParams.set('brand', data.brand);
     url.searchParams.set('rows', String(data.perSection)); url.searchParams.set('output', data.mono ? 'mono' : 'color');
     history.replaceState(null, '', url);
   }
@@ -83,9 +85,11 @@
     }).join('')}</div><footer class="ice-panel-foot"><i aria-hidden="true"></i><strong>الجودة <b>◇</b> السعر <b>◇</b> الخدمة</strong><i aria-hidden="true"></i></footer></article></div>`;
   }
   function sheet(sections) {
-    const page = document.createElement('div'); page.className = 'ice-sheet ice-sheet-with-barcodes' + (data.mono ? ' ice-sheet-mono' : '');
-    page.style.width = '210mm'; page.style.height = '297mm';
-    page.innerHTML = Array.from({length:3}, (_, i) => sectionMarkup(sections[i])).join('') + [70, 140].flatMap(x => ['top', 'bottom'].map(side => `<i class="ice-cut-mark is-${side}" style="left:${x}mm" aria-hidden="true"></i>`)).join('');
+    const page = document.createElement('div'); page.className = 'ice-sheet ice-sheet-with-barcodes ice-layout-' + data.layout + (data.mono ? ' ice-sheet-mono' : '');
+    const g = geometry(); page.style.width = '210mm'; page.style.height = '297mm';
+    for (const [key, value] of Object.entries({'--ice-columns':g.columns,'--ice-rows':g.rows,'--ice-slot-w':g.slotWidth+'mm','--ice-slot-h':g.slotHeight+'mm','--ice-frame-w':(g.slotWidth-10)+'mm','--ice-frame-h':(g.slotHeight-10)+'mm','--ice-barcode-w':g.barcodeWidth+'mm'})) page.style.setProperty(key,String(value));
+    const marks = g.columns > 1 ? Array.from({length:g.columns-1},(_,i)=>(i+1)*g.slotWidth).flatMap(x=>['top','bottom'].map(side=>`<i class="ice-cut-mark is-${side}" style="left:${x}mm" aria-hidden="true"></i>`)) : Array.from({length:g.rows-1},(_,i)=>(i+1)*g.slotHeight).flatMap(y=>['left','right'].map(side=>`<i class="ice-cut-mark is-horizontal is-${side}" style="top:${y}mm" aria-hidden="true"></i>`));
+    page.innerHTML = Array.from({length:sectionCount()}, (_, i) => sectionMarkup(sections[i])).join('') + marks.join('');
     return page;
   }
   function fitSheet(page) {
@@ -94,8 +98,8 @@
     for (const field of page.querySelectorAll('.ice-line:not(.is-blank) .ice-name, .ice-price-value:not(:empty)')) {
       const name = field.classList.contains('ice-name'), content = name ? field.querySelector('.ice-name-text') : field;
       if (!content) continue;
-      let size = name ? 3.8 : 6.2; const minimum = name ? 3.3 : 4.2;
-      const overflow = () => content.scrollWidth > field.clientWidth + 1 || (name ? content.scrollHeight > field.clientHeight + 1 : field.scrollHeight > field.clientHeight + 1);
+      const g = geometry(); let size = name ? g.nameSize : g.priceSize; const minimum = name ? g.nameMin : g.priceMin;
+      const overflow = () => content.scrollWidth > field.clientWidth + 1 || (name ? content.scrollHeight > field.clientHeight : field.scrollHeight > field.clientHeight + 1);
       field.style.fontSize = size + 'mm';
       while (overflow() && size > minimum) { size = Math.max(minimum, size - .1); field.style.fontSize = size + 'mm'; }
       if (overflow()) throw new Error('النص أو السعر أطول من المساحة المتاحة. اختصر وصف الصنف رقم ' + field.closest('.ice-line').dataset.iceCode + '.');
@@ -122,7 +126,9 @@
     el('icePlanSummary').textContent = `${plan.items} صنف محدد · ${plan.sections} قسم · ${plan.pages.length} ورقة A4`;
     el('icePageNumber').textContent = plan.pages.length ? `ورقة ${data.page + 1} من ${plan.pages.length}` : 'لا توجد أصناف محددة';
     el('icePrev').disabled = busy || data.page === 0; el('iceNext').disabled = busy || data.page >= plan.pages.length - 1;
-    el('iceCapacityNote').textContent = `٣ أعمدة طولية متساوية · حتى ${data.perSection * 3} صنفًا في الورقة. كل شركة داخل عمود مستقل.`;
+    el('iceCapacityNote').textContent = `${sectionCount()} أقسام · حتى ${data.perSection * sectionCount()} صنفًا في الورقة. كل شركة داخل قسم مستقل.`;
+    root.querySelector('.ice-intro p').textContent = geometry().description + ' — ورقة A4، مع حفظ نفس الأصناف والأسعار عند تبديل الفورمة.';
+    root.querySelector('.ice-intro-badge').textContent = `A4 · ${sectionCount()} × ${geometry().slotWidth} mm`;
     el('iceBrandBadge').textContent = data.brand === 'karaz' ? 'كرز' : 'نزهة'; root.dataset.brand = data.brand;
     for (const b of root.querySelectorAll('[data-ice-brand]')) b.setAttribute('aria-pressed', String(b.dataset.iceBrand === data.brand));
     for (const b of root.querySelectorAll('[data-ice-lines]')) b.setAttribute('aria-pressed', String(Number(b.dataset.iceLines) === data.perSection));
@@ -131,6 +137,7 @@
     const choice = el('iceSectionChoice'), previousChoice = choice.value;
     choice.innerHTML = currentSections.map((section, index) => `<option value="${index}">القسم ${index + 1} — ${h(section.supplier)} (${section.items.length} أصناف)</option>`).join('');
     if ([...choice.options].some(option => option.value === previousChoice)) choice.value = previousChoice;
+    for (const b of root.querySelectorAll('[data-ice-layout]')) b.setAttribute('aria-pressed', String(b.dataset.iceLayout === data.layout));
     resize(); syncButtons();
   }
   function renderRows() {
@@ -170,6 +177,7 @@
           if (!params.has('brand') && ['nozha', 'karaz'].includes(saved.brand)) data.brand = saved.brand;
           if (!params.has('rows') && [9, 10].includes(saved.perSection)) data.perSection = saved.perSection;
           if (!params.has('output') && typeof saved.mono === 'boolean') data.mono = saved.mono;
+          if (!params.has('layout') && Object.hasOwn(model.layouts,saved.layout)) data.layout = saved.layout;
           data.supplier = String(saved.supplier || ''); data.query = String(saved.query || '');
         }
       } catch { /* A damaged local copy never replaces the validated source. */ data.items = seed.map(item => ({...item})); data.source = source.source; data.selected = new Set(seed.map(item => item.code)); }
@@ -225,7 +233,7 @@
       root.inert = true; for (const [b] of nav) b.disabled = true;
       status('جارٍ تجهيز ملف الطباعة…'); await window.StudioAssets.pdf();
       Object.assign(host.style, {display:'block', position:'fixed', left:'0', top:'0', zIndex:'-1', pointerEvents:'none'});
-      const pages = [...host.children];
+      const pages = [...host.children], g = geometry();
       await Promise.all([...host.querySelectorAll('svg image, .ice-price-heading img')].map(async img => {
         const attribute = img.tagName.toLowerCase() === 'img' ? 'src' : 'href', url = img.getAttribute(attribute);
         if (url && !url.startsWith('data:')) img.setAttribute(attribute, await pdfAssetDataUrl(url));
@@ -247,7 +255,7 @@
           const slot = slots[j]; if (!slot.querySelector('.ice-panel')) continue;
           const style = slot.getAttribute('style');
           try {
-            Object.assign(slot.style, {position:'absolute', left:'0', top:'0', width:'70mm', height:'297mm'});
+            Object.assign(slot.style, {position:'absolute', left:'0', top:'0', width:g.slotWidth+'mm', height:g.slotHeight+'mm'});
             const canvas = await window.html2canvas(slot, {scale:300/96, backgroundColor:'#fff', useCORS:true, logging:false, scrollX:0, scrollY:0,
               ignoreElements:e => e.parentElement === document.body && e.id !== 'printRoot', windowWidth:Math.max(document.documentElement.clientWidth,794), windowHeight:Math.max(document.documentElement.clientHeight,1123),
               async onclone(clone) {
@@ -259,13 +267,14 @@
             });
             if (!canvas.width || !canvas.height) throw new Error('تعذّر تجهيز صورة قسم الأسعار.');
             if (data.mono) grayscaleCanvas(canvas);
-            pdf.addImage(canvas.toDataURL('image/jpeg', .98), 'JPEG', (2 - j) * 70, 0, 70, 297, undefined, 'FAST'); canvas.width = canvas.height = 1;
+            pdf.addImage(canvas.toDataURL('image/jpeg', .98), 'JPEG', (g.columns - 1 - (j % g.columns)) * g.slotWidth, Math.floor(j / g.columns) * g.slotHeight, g.slotWidth, g.slotHeight, undefined, 'FAST'); canvas.width = canvas.height = 1;
           } finally { if (style === null) slot.removeAttribute('style'); else slot.setAttribute('style', style); }
         }
         pdf.setDrawColor(110); pdf.setLineWidth(.15);
-        for (const x of [70, 140]) { pdf.line(x,1,x,4); pdf.line(x,293,x,296); }
+        for (let c = 1; c < g.columns; c++) { const x = c * g.slotWidth; pdf.line(x,1,x,4); pdf.line(x,293,x,296); }
+        for (let r = 1; r < g.rows; r++) { const y = r * g.slotHeight; pdf.line(1,y,4,y); pdf.line(206,y,209,y); }
       }
-      const filename = `${data.category === 'chicken' ? 'Chilled_Chicken' : 'Ice_Cream'}_Vertical_${data.brand}_A4_3x${data.perSection}${section !== null ? '_Single_Section' : test ? '_Single_Page' : ''}_${data.mono ? 'BW' : 'Color'}.pdf`;
+      const filename = `${data.category === 'chicken' ? 'Chilled_Chicken' : 'Ice_Cream'}_${data.layout}_${data.brand}_A4_${sectionCount()}x${data.perSection}${section !== null ? '_Single_Section' : test ? '_Single_Page' : ''}_${data.mono ? 'BW' : 'Color'}.pdf`;
       if (forPrint) { showPricePrintPreview(pdf.output('blob'), filename, pages); status('نسخة الطباعة جاهزة. اختر A4 والحجم الفعلي 100%.'); }
       else { await pdf.save(filename, {returnPromise:true}); status(`تم تنزيل ${pages.length} ورقة A4 جاهزة للطباعة.`); }
     } catch (error) { status(error.message || 'تعذّر تجهيز ملف الطباعة. أعد المحاولة.', true); }
@@ -282,6 +291,7 @@
   for (const b of root.querySelectorAll('[data-ice-brand]')) b.addEventListener('click', () => { data.brand = b.dataset.iceBrand; status(''); updateUrl(); save(); renderPreview(); });
   for (const b of root.querySelectorAll('[data-ice-lines]')) b.addEventListener('click', () => { data.perSection = Number(b.dataset.iceLines); data.page = 0; status(''); updateUrl(); save(); renderPreview(); });
   for (const b of root.querySelectorAll('[data-ice-output]')) b.addEventListener('click', () => { data.mono = b.dataset.iceOutput === 'mono'; status(''); updateUrl(); save(); renderPreview(); });
+  for (const b of root.querySelectorAll('[data-ice-layout]')) b.addEventListener('click', () => { data.layout = b.dataset.iceLayout; data.page = 0; status(''); updateUrl(); save(); renderPreview(); });
   el('iceSearch').addEventListener('input', () => { data.query = el('iceSearch').value; data.page = 0; renderRows(); renderPreview(); save(); });
   el('iceEntryForm').addEventListener('submit', event => {
     event.preventDefault(); if (busy || !loaded) return;

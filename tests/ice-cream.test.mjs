@@ -25,6 +25,20 @@ for (const count of [9, 10]) {
 assert.equal(model.plan(items.slice(0, 27), 9).pages.length, 1);
 assert.equal(model.plan(items.slice(0, 28), 9).pages.length, 2);
 assert.equal(model.plan([], 9).pages.length, 0);
+assert.equal(Object.keys(model.layouts).length,6);
+for (const layout of Object.values(model.layouts)) {
+  assert.equal(layout.columns * layout.slotWidth,210,'Every layout exactly fills the A4 width');
+  assert.equal(layout.rows * layout.slotHeight,297,'Every layout exactly fills the A4 height');
+  const capacity = layout.columns * layout.rows;
+  for (const count of [9,10]) {
+    const result = model.plan(items,count,capacity);
+    assert.ok(result.pages.every(page=>page.length<=capacity));
+    const codes=result.pages.flatMap(page=>page.flatMap(section=>section.items.map(item=>item.code)));
+    assert.equal(codes.length,282);
+    assert.equal(new Set(codes).size,282,'Switching layouts neither duplicates nor loses products');
+  }
+}
+assert.throws(()=>model.plan(items,9,4),/صالح/);
 assert.equal(model.filter(items, {supplier:'الامل'}).length, 41);
 assert.equal(model.filter(items, {query:'٩٥١٠٠٠٠٠٠١'})[0].code, '9510000001');
 assert.equal(model.money('٠٫٥'), '0.50');
@@ -60,7 +74,7 @@ vm.runInContext(iceSource.slice(iceSource.indexOf('function barcodeSpec('),iceSo
 for (const item of items) {
   const barcode = barcodeContext.barcodeSpec(item);
   assert.equal(barcode.value,item.code);
-  assert.ok(barcode.width <= 136, 'All supplied codes retain at least 0.25 mm per barcode module');
+  assert.ok(barcode.width <= 136, 'All supplied codes remain inside the barcode module budget');
 }
 assert.equal(barcodeContext.barcodeSpec(withBarcode.at(-1)).value,'001234567890');
 

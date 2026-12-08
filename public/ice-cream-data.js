@@ -4,6 +4,14 @@ window.IceCreamLists = (() => {
   const clean = value => String(value ?? '').trim();
   const digits = value => clean(value).replace(/[٠-٩]/g, d => String(d.charCodeAt(0) - 0x660)).replace(/[۰-۹]/g, d => String(d.charCodeAt(0) - 0x6f0));
   const normalize = value => digits(value).normalize('NFKC').replace(/[أإآ]/g, 'ا').replace(/ى/g, 'ي').replace(/ة/g, 'ه').replace(/[\sـ\u200e\u200f]+/g, '').toLowerCase();
+  const layouts = {
+    stacked:{label:'٣ أعمدة — الاسم فوق',description:'الاسم أعلى السعر والباركود',columns:3,rows:1,slotWidth:70,slotHeight:297,barcodeWidth:34,nameSize:3.8,nameMin:3.3,priceSize:6.2,priceMin:4.2},
+    inline:{label:'٣ أعمدة — حقول متجاورة',description:'الاسم ثم السعر ثم الباركود في الصف نفسه',columns:3,rows:1,slotWidth:70,slotHeight:297,barcodeWidth:26,nameSize:3,nameMin:2.4,priceSize:3.4,priceMin:2.8},
+    'two-columns':{label:'عمودان — عرض مريح',description:'عمودان طوليان بمساحة أوسع للأسماء',columns:2,rows:1,slotWidth:105,slotHeight:297,barcodeWidth:40,nameSize:4.3,nameMin:3.6,priceSize:7,priceMin:4.5},
+    'single-column':{label:'عمود واحد — قائمة كبيرة',description:'قائمة كبيرة كاملة بعرض ورقة A4',columns:1,rows:1,slotWidth:210,slotHeight:297,barcodeWidth:45,nameSize:5.2,nameMin:4.2,priceSize:9,priceMin:6},
+    'wide-three':{label:'٣ أقسام عرضية',description:'مثل الفورمة الأولى: الاسم والسعر والباركود متجاورة',columns:1,rows:3,slotWidth:210,slotHeight:99,barcodeWidth:34,nameSize:4,nameMin:3.4,priceSize:4.5,priceMin:4.1},
+    'wide-two':{label:'قسمان عرضيان',description:'قسمان بعرض الورقة وكتابة أكبر',columns:1,rows:2,slotWidth:210,slotHeight:148.5,barcodeWidth:40,nameSize:4.8,nameMin:3.8,priceSize:6.2,priceMin:4.5}
+  };
   function money(value) {
     const raw = digits(value).replace(/[٫,]/g, '.');
     if (!/^\d{1,7}(?:\.\d{1,2})?$/.test(raw)) throw new Error('اكتب سعرًا صحيحًا بمنزلتين عشريتين كحد أقصى.');
@@ -39,8 +47,9 @@ window.IceCreamLists = (() => {
   function append(items, draft, generatedCode) {
     return validate([...items, {...draft, code:clean(draft.code) || generatedCode}]);
   }
-  function plan(items, perSection = 9) {
+  function plan(items, perSection = 9, perPage = 3) {
     if (![9, 10].includes(perSection)) throw new Error('اختر ٩ أو ١٠ أصناف لكل قسم.');
+    if (![1, 2, 3].includes(perPage)) throw new Error('تقسيم الصفحة غير صالح.');
     const groups = new Map();
     for (const item of items) {
       if (!groups.has(item.supplier)) groups.set(item.supplier, []);
@@ -51,7 +60,7 @@ window.IceCreamLists = (() => {
       for (let i = 0; i < products.length; i += perSection) sections.push({supplier, items:products.slice(i, i + perSection)});
     }
     const pages = [];
-    for (let i = 0; i < sections.length; i += 3) pages.push(sections.slice(i, i + 3));
+    for (let i = 0; i < sections.length; i += perPage) pages.push(sections.slice(i, i + perPage));
     return {pages, sections:sections.length, items:items.length, perSection};
   }
   async function fromWorkbook(workbook, detect) {
@@ -75,5 +84,5 @@ window.IceCreamLists = (() => {
     }
     return validate(items);
   }
-  return {money, normalize, validate, displayName, append, filter, plan, fromWorkbook};
+  return {layouts, money, normalize, validate, displayName, append, filter, plan, fromWorkbook};
 })();

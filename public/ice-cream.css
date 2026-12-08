@@ -21,3 +21,6 @@
 .ice-barcode-cell svg,.ice-barcode-cell svg *{stroke:none!important;stroke-width:0!important}
 
 .ice-numeric-heading{display:grid;grid-template-columns:21mm 34mm;gap:2mm;align-items:center;align-self:end;margin-bottom:2mm}.ice-numeric-heading .ice-price-heading{font-size:2.5mm;gap:1mm}.ice-barcode-heading{font:400 2.5mm/1.4 Arabic,Arial,sans-serif;text-align:center;color:#555}.ice-barcode-cell{position:relative}.ice-barcode-cell::before{content:"";position:absolute;right:-1mm;top:.3mm;bottom:.3mm;border-right:.12mm solid #d4d4d4}
+
+/* One full-width divider keeps each product, price and barcode together. */
+.ice-line{position:relative}.ice-line:not(.is-empty)::after{content:"";position:absolute;left:0;right:0;bottom:0;border-bottom:.15mm solid #929992;pointer-events:none}.ice-line:last-child::after{display:none}.ice-leader{border-bottom:0}

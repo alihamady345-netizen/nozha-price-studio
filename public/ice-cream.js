@@ -310,9 +310,9 @@
   };
   el('iceSectionPrint').onclick = () => output({forPrint:true, section:Number(el('iceSectionChoice').value)});
   el('iceTestPrint').onclick = () => output({forPrint:true, test:true}); el('icePrint').onclick = () => output({forPrint:true}); el('iceDownload').onclick = () => output();
-  for (const [id, forPrint] of [['printTop',true],['downloadTop',false]]) el(id).addEventListener('click', event => { if (data.active) { event.preventDefault(); event.stopImmediatePropagation(); output({forPrint}); } }, true);
+  for (const [id, forPrint] of [['printTop',true],['downloadTop',false]]) el(id).addEventListener('click', event => { if (data.active) { event.preventDefault(); event.stopImmediatePropagation(); output({forPrint, test:forPrint}); } }, true);
   window.addEventListener('resize', resize); document.fonts.ready.then(() => { if (data.active && loaded) renderPreview(); });
   for (const button of document.querySelectorAll('[data-language]')) button.addEventListener('click', () => { if (data.active) { root.dir = 'rtl'; renderPreview(); } });
-  window.iceCreamStudio = {get active() { return data.active; }, syncButtons, leave, preparePrint:prepare};
+  window.iceCreamStudio = {get active() { return data.active; }, syncButtons, leave, preparePrint:() => prepare({test:true})};
   renderPreview(); if (params.get('view') === 'icecream') enter();
 })();

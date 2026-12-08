@@ -277,7 +277,8 @@
       try {
         const item = model.validate([{...data.items[index], barcode:field.value}])[0]; barcodeSpec(item);
         data.items[index] = item; field.value = item.barcode || ''; field.removeAttribute('aria-invalid'); invalidBarcodes.delete(item.code);
-        renderRows(); renderPreview(); save(); status('تم حفظ الباركود لهذه القائمة على هذا الجهاز.');
+        const caption = field.closest('td').querySelector('bdi'); if (caption) caption.textContent = item.barcode || item.code;
+        renderPreview(); save(); status('تم حفظ الباركود لهذه القائمة على هذا الجهاز.');
       } catch (error) { field.setAttribute('aria-invalid', 'true'); invalidBarcodes.add(field.dataset.iceBarcode); status(error.message, true); syncButtons(); }
     }
     else if (field.dataset.iceSelect) { if (field.checked) data.selected.add(field.dataset.iceSelect); else data.selected.delete(field.dataset.iceSelect); data.page = 0; renderRows(); renderPreview(); save(); }
@@ -286,6 +287,9 @@
       try { item.price = model.money(field.value); field.value = item.price; field.removeAttribute('aria-invalid'); invalidPrices.delete(item.code); status('تم حفظ السعر لهذه القائمة على هذا الجهاز.'); renderPreview(); save(); }
       catch (error) { field.setAttribute('aria-invalid','true'); invalidPrices.add(item.code); status(error.message, true); syncButtons(); }
     }
+  });
+  el('iceRows').addEventListener('input', event => {
+    if (event.target.dataset.iceBarcode) event.target.dispatchEvent(new Event('change', {bubbles:true}));
   });
   el('iceFile').addEventListener('change', async () => {
     const file = el('iceFile').files[0]; if (!file || busy) return;

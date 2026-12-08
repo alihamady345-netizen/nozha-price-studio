@@ -169,6 +169,11 @@
         if (url && !url.startsWith('data:')) img.setAttribute(attribute, await pdfAssetDataUrl(url));
       }));
       const pdf = new window.jspdf.jsPDF({unit:'mm', format:[210,297], orientation:'portrait', compress:true});
+      // Keep repeated exports independent of stylesheet requests in canvas iframes.
+      const exportCss = [...document.styleSheets].flatMap(style => {
+        try { return [...style.cssRules].map(rule => rule.cssText); }
+        catch { return []; }
+      }).join('\n');
       pdf.viewerPreferences?.({PrintScaling:'None', PickTrayByPDFSize:true});
       pdf.setProperties({title:`أسعار الآيس كريم — ${data.brand === 'karaz' ? 'كرز' : 'نزهة'}`, creator:'PriceDesk Studio'});
       for (let i = 0; i < pages.length; i++) {
@@ -183,7 +188,12 @@
             Object.assign(slot.style, {position:'absolute', left:'0', top:'0', width:'210mm', height:'99mm'});
             const canvas = await window.html2canvas(slot, {scale:300/96, backgroundColor:'#fff', useCORS:true, logging:false, scrollX:0, scrollY:0,
               ignoreElements:e => e.parentElement === document.body && e.id !== 'printRoot', windowWidth:Math.max(document.documentElement.clientWidth,794), windowHeight:Math.max(document.documentElement.clientHeight,1123),
-              onclone(clone) { const exportRoot = clone.getElementById('printRoot'); exportRoot.style.zIndex = '0'; exportRoot.querySelectorAll('.ice-sheet-mono').forEach(s => s.style.filter = 'none'); }
+              async onclone(clone) {
+                const styles = clone.createElement('style'); styles.textContent = exportCss; clone.head.append(styles);
+                const exportRoot = clone.getElementById('printRoot'); exportRoot.style.zIndex = '0';
+                exportRoot.querySelectorAll('.ice-sheet-mono').forEach(s => s.style.filter = 'none');
+                await clone.fonts.ready;
+              }
             });
             if (!canvas.width || !canvas.height) throw new Error('تعذّر تجهيز صورة قسم الأسعار.');
             if (data.mono) grayscaleCanvas(canvas);

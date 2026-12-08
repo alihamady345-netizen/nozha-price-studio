@@ -33,6 +33,16 @@ assert.throws(() => model.money('1.005'), /صحيح/);
 assert.throws(() => model.money('-1'), /صحيح/);
 assert.throws(() => model.validate([items[0],items[0]]), /مكرر/);
 assert.throws(() => model.plan(items, 11), /اختر/);
+const added = model.append(items, {name:'آيس كريم تجريبي',price:'١٥٫٩٥',supplier:'شركة جديدة',unit:'حبة',code:''}, 'MANUAL-test');
+assert.equal(added.length, items.length + 1);
+assert.equal(added.at(-1).code, 'MANUAL-test');
+assert.equal(added.at(-1).price, '15.95');
+assert.equal(model.plan(model.filter(added, {supplier:'شركة جديدة'}), 10).pages[0][0].items[0].name, 'آيس كريم تجريبي');
+const reloaded = model.validate(JSON.parse(JSON.stringify(added)));
+assert.deepEqual(JSON.parse(JSON.stringify(reloaded)), JSON.parse(JSON.stringify(added)), 'New items survive the local-save round trip');
+assert.throws(() => model.append(items, {name:'صنف',price:'2',supplier:'شركة',code:items[0].code}, 'unused'), /مكرر/);
+assert.throws(() => model.append(items, {name:'صنف',price:'invalid',supplier:'شركة'}, 'new-code'), /صحيح/);
+assert.equal(items.length, 282, 'Rejected or added drafts do not mutate the original list');
 
 const sheets = ['شركة أولى','شركة ثانية'].map((name, index) => ({name, rows:[{number:1,values:['رقم الصنف','اسم الصنف','الوحدة','سعر البيع']},{number:2,values:[String(index+1),'آيس كريم '+index,'حبة',index+.5]}]}));
 const workbook = {sheets, sheet:async index => sheets[index]};

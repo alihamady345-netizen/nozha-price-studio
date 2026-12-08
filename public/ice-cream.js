@@ -18,6 +18,13 @@
     <div class="ice-outputs"><button type="button" class="primary" id="iceTestPrint">طباعة الصفحة المعروضة للتجربة</button><button type="button" class="print-button" id="icePrint">طباعة جميع الصفحات المحددة</button><button type="button" class="secondary" id="iceDownload">تنزيل PDF</button><p class="ice-save-note">ورق A4 عمودي · الحجم الفعلي 100% · دون ملاءمة الصفحة.</p></div>
   </aside><section class="ice-preview"><div class="ice-preview-bar"><div><h2>معاينة قائمة الأسعار</h2><p id="icePlanSummary"></p></div><span class="preview-badge" id="iceBrandBadge"></span></div><div class="ice-stage"><div class="ice-paper-frame" id="icePaperFrame"><div class="ice-paper-preview" id="icePreview"></div></div></div><div class="ice-page-controls"><button type="button" class="secondary" id="icePrev">السابق</button><span id="icePageNumber"></span><button type="button" class="secondary" id="iceNext">التالي</button></div><p class="ice-status" id="iceStatus" role="status" aria-live="polite"></p></section></div>
   <section class="ice-source"><div class="ice-source-head"><div><h2>أصناف الآيس كريم وأسعارها</h2><p id="iceSourceSummary">جارٍ تحميل الأسعار المرفقة…</p></div><label class="ice-upload">رفع ملف أسعار آخر<input id="iceFile" type="file" accept=".xlsx,.xls,.csv,.tsv" aria-label="رفع ملف أسعار الآيس كريم"></label></div>
+    <form id="iceEntryForm" class="ice-entry-form"><div class="ice-entry-heading"><h3>إضافة صنف جديد</h3><p>اكتب بيانات الصنف وسيظهر في القائمة جاهزًا للطباعة.</p></div><div class="ice-entry-fields">
+      <label for="iceNewName">اسم الصنف<input id="iceNewName" required maxlength="180" placeholder="مثال: آيس كريم فانيليا 120 مل"></label>
+      <label for="iceNewPrice">سعر البيع<input id="iceNewPrice" required inputmode="decimal" maxlength="12" dir="ltr" placeholder="0.00"></label>
+      <label for="iceNewSupplier">الشركة / المجموعة<input id="iceNewSupplier" required maxlength="80" list="iceSupplierOptions" placeholder="اختر شركة أو اكتب مجموعة جديدة"><datalist id="iceSupplierOptions"></datalist></label>
+      <label for="iceNewUnit">الوحدة<input id="iceNewUnit" maxlength="40" value="حبة"></label>
+      <label for="iceNewCode">رقم الصنف <small>اختياري</small><input id="iceNewCode" maxlength="80" dir="ltr" placeholder="يُنشأ تلقائيًا إن تُرك فارغًا"></label>
+      <button type="submit" class="primary" id="iceAddItem">إضافة إلى قائمة الأسعار</button></div><p id="iceEntryStatus" class="ice-entry-status" role="status" aria-live="polite">الأصناف المضافة وتعديلات الأسعار تُحفظ على هذا الجهاز.</p></form>
     <div class="ice-filter-bar"><label for="iceSearch">البحث بالاسم أو رقم الصنف<input id="iceSearch" type="search" maxlength="120" autocomplete="off" placeholder="اكتب اسم الصنف أو رقمه"></label><label for="iceSupplier">الشركة<select id="iceSupplier"><option value="">جميع الشركات</option></select></label></div>
     <div class="ice-filter-actions"><button type="button" class="secondary" id="iceSelectVisible">تحديد نتائج البحث</button><button type="button" class="secondary" id="iceDeselectVisible">إلغاء تحديد نتائج البحث</button><button type="button" class="text-button" id="iceReset">استعادة أسعار الملف الأصلي</button><p id="iceVisibleCount"></p></div>
     <div class="ice-table-wrap"><table class="ice-edit-table"><thead><tr><th>طباعة</th><th>الصنف / رقم الصنف</th><th>الشركة</th><th>سعر البيع بالريال</th></tr></thead><tbody id="iceRows"></tbody></table></div><p class="ice-save-note" id="iceSaveNote">يمكن تعديل السعر قبل الطباعة؛ تعديلات هذه القائمة محفوظة على هذا الجهاز.</p>
@@ -48,10 +55,10 @@
     if (!section) return '<div class="ice-panel-slot" aria-hidden="true"></div>';
     const units = [...new Set(section.items.map(item => item.unit))], commonUnit = units.length === 1 ? units[0] : '';
     const priceTitle = commonUnit === 'حبة' ? 'سعر الحبة' : commonUnit ? 'السعر / ' + commonUnit : 'السعر';
-    return `<div class="ice-panel-slot"><article class="ice-panel" data-brand="${data.brand}" style="--ice-lines:${data.perSection}" aria-label="أسعار الآيس كريم — ${h(section.supplier)}"><header class="ice-panel-head">${logo()}<div class="ice-title"><h2>أسعار الآيس كريم</h2><p>${h(section.supplier)}</p></div><div class="ice-price-heading"><span>${h(priceTitle)}</span><img src="assets/saudi-riyal.svg" alt="ريال سعودي"></div></header><div class="ice-price-list" role="table" aria-label="الصنف والسعر">${Array.from({length:data.perSection}, (_, index) => {
+    return `<div class="ice-panel-slot"><article class="ice-panel" data-brand="${data.brand}" style="--ice-lines:${data.perSection}" aria-label="أسعار الآيس كريم — ${h(section.supplier)}"><header class="ice-panel-head"><div class="ice-logo-lockup">${logo()}</div><div class="ice-title"><div class="ice-title-lockup"><svg class="ice-cone-art" viewBox="0 0 32 42" aria-hidden="true"><g fill="none" stroke="#555" stroke-width="1.3" stroke-linejoin="round"><path d="M8 23h16L16 40zM8 23c-5-1-5-8 0-10-1-6 4-11 8-11s9 5 8 11c5 2 5 9 0 10M7 17h18M11 29l9 4M13 24l9 5M20 24l-9 5"/></g></svg><div><span class="ice-eyebrow">قائمة الأسعار</span><h2>الآيس كريم</h2></div></div><p><span>${h(section.supplier)}</span></p></div><div class="ice-price-heading"><span>${h(priceTitle)}</span><img src="assets/saudi-riyal.svg" alt="ريال سعودي"></div></header><div class="ice-price-list" role="table" aria-label="الصنف والسعر">${Array.from({length:data.perSection}, (_, index) => {
       const item = section.items[index];
-      return item ? `<div class="ice-line" role="row" data-ice-code="${h(item.code)}"><div class="ice-name" role="cell">${h(item.name)}${!commonUnit && item.unit ? `<span class="ice-row-unit">${h(item.unit)}</span>` : ''}</div><div class="ice-price-value" role="cell" dir="ltr">${h(item.price)}</div></div>` : '<div class="ice-line is-empty" aria-hidden="true"><span></span><span></span></div>';
-    }).join('')}</div><footer class="ice-panel-foot"><span>جميع الأسعار بالريال السعودي</span><strong>الجودة · السعر · الخدمة</strong></footer></article></div>`;
+      return item ? `<div class="ice-line" role="row" data-ice-code="${h(item.code)}"><div class="ice-name" role="cell"><span class="ice-name-text">${h(item.name)}${!commonUnit && item.unit ? `<span class="ice-row-unit">${h(item.unit)}</span>` : ''}</span><i class="ice-leader" aria-hidden="true"></i></div><div class="ice-price-value" role="cell" dir="ltr">${h(item.price)}</div></div>` : '<div class="ice-line is-empty" aria-hidden="true"></div>';
+    }).join('')}</div><footer class="ice-panel-foot"><i aria-hidden="true"></i><strong>الجودة <b>◇</b> السعر <b>◇</b> الخدمة</strong><i aria-hidden="true"></i></footer></article></div>`;
   }
   function sheet(sections) {
     const page = document.createElement('div'); page.className = 'ice-sheet' + (data.mono ? ' ice-sheet-mono' : '');
@@ -61,8 +68,8 @@
   }
   function fitSheet(page) {
     for (const field of page.querySelectorAll('.ice-name, .ice-price-value')) {
-      const name = field.classList.contains('ice-name'); let size = name ? 4 : 5.1;
-      const minimum = name ? 3.4 : 4.3; field.style.fontSize = size + 'mm';
+      const name = field.classList.contains('ice-name'); let size = name ? 4 : 4.5;
+      const minimum = name ? 3.4 : 4.1; field.style.fontSize = size + 'mm';
       while ((field.scrollWidth > field.clientWidth + 1 || field.scrollHeight > field.parentElement.clientHeight + 1) && size > minimum) { size = Math.max(minimum, size - .1); field.style.fontSize = size + 'mm'; }
       if (field.scrollWidth > field.clientWidth + 1 || field.scrollHeight > field.parentElement.clientHeight + 1) throw new Error('اسم الصنف أو السعر لا يتسع لسطر واضح. راجع الصنف رقم ' + field.parentElement.dataset.iceCode + ' في الملف.');
     }
@@ -71,6 +78,7 @@
     const disabled = busy || !loaded || !selected().length || invalidPrices.size > 0;
     for (const id of ['icePrint', 'iceDownload', 'iceTestPrint']) el(id).disabled = disabled;
     for (const id of ['iceFile', 'iceReset', 'iceSelectVisible', 'iceDeselectVisible', 'iceSearch', 'iceSupplier']) el(id).disabled = busy || !loaded;
+    for (const field of el('iceEntryForm').querySelectorAll('input, button')) field.disabled = busy || !loaded;
     if (data.active) for (const id of ['printTop', 'downloadTop']) el(id).disabled = disabled;
   }
   function resize() {
@@ -102,6 +110,7 @@
     const suppliers = [...new Set(data.items.map(item => item.supplier))];
     if (!suppliers.includes(data.supplier)) data.supplier = '';
     el('iceSupplier').innerHTML = '<option value="">جميع الشركات</option>' + suppliers.map(s => `<option value="${h(s)}">${h(s)}</option>`).join('');
+    el('iceSupplierOptions').innerHTML = suppliers.map(s => `<option value="${h(s)}"></option>`).join('');
     el('iceSupplier').value = data.supplier; el('iceSearch').value = data.query;
     el('iceSourceSummary').textContent = `${data.items.length} صنف · ${suppliers.length} شركات · ${data.source}`;
   }
@@ -220,6 +229,18 @@
   for (const b of root.querySelectorAll('[data-ice-lines]')) b.addEventListener('click', () => { data.perSection = Number(b.dataset.iceLines); data.page = 0; status(''); updateUrl(); save(); renderPreview(); });
   for (const b of root.querySelectorAll('[data-ice-output]')) b.addEventListener('click', () => { data.mono = b.dataset.iceOutput === 'mono'; status(''); updateUrl(); save(); renderPreview(); });
   el('iceSearch').addEventListener('input', () => { data.query = el('iceSearch').value; data.page = 0; renderRows(); renderPreview(); save(); });
+  el('iceEntryForm').addEventListener('submit', event => {
+    event.preventDefault(); if (busy || !loaded) return;
+    try {
+      const items = model.append(data.items, {name:el('iceNewName').value, price:el('iceNewPrice').value, supplier:el('iceNewSupplier').value, unit:el('iceNewUnit').value, code:el('iceNewCode').value}, 'MANUAL-' + crypto.randomUUID());
+      const item = items[items.length - 1]; data.items = items; data.selected.add(item.code);
+      data.supplier = item.supplier; data.query = '';
+      data.page = currentPlan().pages.findIndex(page => page.some(section => section.items.some(row => row.code === item.code)));
+      for (const id of ['iceNewName', 'iceNewPrice', 'iceNewCode']) el(id).value = '';
+      el('iceEntryStatus').textContent = `تمت إضافة «${item.name}» بسعر ${item.price}. الصنف محدد للطباعة ومحفوظ على هذا الجهاز.`;
+      el('iceEntryStatus').classList.remove('is-error'); refresh(); save(); status('تمت إضافة الصنف إلى القائمة ومعاينة الطباعة.'); el('iceNewName').focus();
+    } catch (error) { el('iceEntryStatus').textContent = error.message; el('iceEntryStatus').classList.add('is-error'); }
+  });
   el('iceSupplier').addEventListener('change', () => { data.supplier = el('iceSupplier').value; data.page = 0; renderRows(); renderPreview(); save(); });
   el('icePrev').onclick = () => { data.page--; renderPreview(); }; el('iceNext').onclick = () => { data.page++; renderPreview(); };
   for (const [id, select] of [['iceSelectVisible',true],['iceDeselectVisible',false]]) el(id).onclick = () => { for (const item of visible()) { if (select) data.selected.add(item.code); else data.selected.delete(item.code); } data.page = 0; renderRows(); renderPreview(); save(); };

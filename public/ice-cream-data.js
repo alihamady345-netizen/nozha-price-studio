@@ -27,6 +27,9 @@ window.IceCreamLists = (() => {
     const needle = normalize(query);
     return items.filter(item => (!supplier || item.supplier === supplier) && (!needle || normalize(item.name + ' ' + item.code + ' ' + item.supplier).includes(needle)));
   }
+  function append(items, draft, generatedCode) {
+    return validate([...items, {...draft, code:clean(draft.code) || generatedCode}]);
+  }
   function plan(items, perSection = 9) {
     if (![9, 10].includes(perSection)) throw new Error('اختر ٩ أو ١٠ أصناف لكل قسم.');
     const groups = new Map();
@@ -62,5 +65,5 @@ window.IceCreamLists = (() => {
     }
     return validate(items);
   }
-  return {money, normalize, validate, filter, plan, fromWorkbook};
+  return {money, normalize, validate, append, filter, plan, fromWorkbook};
 })();

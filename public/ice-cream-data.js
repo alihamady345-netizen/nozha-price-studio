@@ -1,0 +1,66 @@
+'use strict';
+// The original workbook uses item codes, not retail EAN barcodes.
+window.IceCreamLists = (() => {
+  const clean = value => String(value ?? '').trim();
+  const digits = value => clean(value).replace(/[٠-٩]/g, d => String(d.charCodeAt(0) - 0x660)).replace(/[۰-۹]/g, d => String(d.charCodeAt(0) - 0x6f0));
+  const normalize = value => digits(value).normalize('NFKC').replace(/[أإآ]/g, 'ا').replace(/ى/g, 'ي').replace(/ة/g, 'ه').replace(/[\sـ\u200e\u200f]+/g, '').toLowerCase();
+  function money(value) {
+    const raw = digits(value).replace(/[٫,]/g, '.');
+    if (!/^\d{1,7}(?:\.\d{1,2})?$/.test(raw)) throw new Error('اكتب سعرًا صحيحًا بمنزلتين عشريتين كحد أقصى.');
+    const [whole, fraction = ''] = raw.split('.');
+    return String(BigInt(whole)) + '.' + fraction.padEnd(2, '0');
+  }
+  function validate(items) {
+    if (!Array.isArray(items) || !items.length) throw new Error('القائمة لا تحتوي أصنافًا.');
+    if (items.length > 5000) throw new Error('الحد الأقصى ٥٠٠٠ صنف في القائمة.');
+    const codes = new Set();
+    return items.map((item, index) => {
+      const code = digits(item.code), name = clean(item.name), supplier = clean(item.supplier), unit = clean(item.unit);
+      if (!code || !name || !supplier) throw new Error(`بيانات ناقصة في الصنف ${index + 1}.`);
+      if (codes.has(code)) throw new Error(`رقم الصنف مكرر: ${code}`);
+      if (name.length > 180 || supplier.length > 80 || unit.length > 40) throw new Error(`النص أطول من الحد المسموح: ${code}`);
+      codes.add(code);
+      return {code, name, unit, price:money(item.price), supplier};
+    });
+  }
+  function filter(items, {supplier = '', query = ''} = {}) {
+    const needle = normalize(query);
+    return items.filter(item => (!supplier || item.supplier === supplier) && (!needle || normalize(item.name + ' ' + item.code + ' ' + item.supplier).includes(needle)));
+  }
+  function plan(items, perSection = 9) {
+    if (![9, 10].includes(perSection)) throw new Error('اختر ٩ أو ١٠ أصناف لكل قسم.');
+    const groups = new Map();
+    for (const item of items) {
+      if (!groups.has(item.supplier)) groups.set(item.supplier, []);
+      groups.get(item.supplier).push(item);
+    }
+    const sections = [];
+    for (const [supplier, products] of groups) {
+      for (let i = 0; i < products.length; i += perSection) sections.push({supplier, items:products.slice(i, i + perSection)});
+    }
+    const pages = [];
+    for (let i = 0; i < sections.length; i += 3) pages.push(sections.slice(i, i + 3));
+    return {pages, sections:sections.length, items:items.length, perSection};
+  }
+  async function fromWorkbook(workbook, detect) {
+    const items = [];
+    for (let index = 0; index < workbook.sheets.length; index++) {
+      if (workbook.sheets[index].hidden) continue;
+      const sheet = await workbook.sheet(index), config = detect(sheet);
+      if (!config) continue;
+      if (config.duplicates.length) throw new Error(`أعمدة مكررة في ورقة «${sheet.name}».`);
+      const codeColumn = config.mapping.code ?? config.mapping.barcode;
+      if (codeColumn === undefined || config.mapping.name === undefined) throw new Error(`يلزم رقم الصنف واسمه بالعربية وسعر البيع في ورقة «${sheet.name}».`);
+      for (const row of sheet.rows) {
+        if (row.number <= config.header || !row.values.some(value => clean(value))) continue;
+        const name = clean(row.values[config.mapping.name]), price = row.values[config.mapping.price];
+        if (normalize(name) === normalize('اسم الصنف') && normalize(price) === normalize('سعر البيع')) continue;
+        try {
+          items.push({code:row.values[codeColumn], name, price:money(price), unit:row.values[config.mapping.unit] ?? '', supplier:sheet.name});
+        } catch (error) { throw new Error(`ورقة «${sheet.name}» — الصف ${row.number}: ${error.message}`); }
+      }
+    }
+    return validate(items);
+  }
+  return {money, normalize, validate, filter, plan, fromWorkbook};
+})();

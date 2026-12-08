@@ -565,6 +565,7 @@ function alignSheetPrices(){
 }
 
 function showLayoutIssues(){
+  if(window.iceCreamStudio?.active){window.iceCreamStudio.syncButtons();return;}
   if(window.bundleStudio?.active){window.bundleStudio.syncButtons();return;}
   if(window.designStudio?.active){window.designStudio.syncButtons();return;}
   if(window.priceImport?.active){window.priceImport.syncButtons();return;}
@@ -749,6 +750,7 @@ document.querySelectorAll('[data-language]').forEach(button=>button.addEventList
 }));
 
 function preparePrint(){
+  if(window.iceCreamStudio?.active)return window.iceCreamStudio.preparePrint();
   if(window.bundleStudio?.active)return window.bundleStudio.preparePrint();
   if(window.designStudio?.active)return window.designStudio.preparePrint();
   if(window.offerStudio?.active)return window.offerStudio.preparePrint();

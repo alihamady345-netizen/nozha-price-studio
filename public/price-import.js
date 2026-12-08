@@ -67,7 +67,7 @@ window.PriceImportData=(()=>{
     status.textContent=L('يتعرف على اسم الصنف والوحدة وسعر التجزئة والباركود أو رقم الصنف.','Recognizes product name, unit, retail price and barcode or product code.');status.classList.remove('is-error');
     update({table:true});
   }
-  const active=()=>(imported||busy)&&!window.offerStudio?.active&&!window.designStudio?.active&&!window.bundleStudio?.active;
+  const active=()=>(imported||busy)&&!window.offerStudio?.active&&!window.designStudio?.active&&!window.bundleStudio?.active&&!window.iceCreamStudio?.active;
   const selected=()=>rows.filter(r=>r.selected&&state.cards[r.position]);
   const fixedTemplate=()=>isShelfTemplate()||isPromotionTemplate();
   const groupLayout=size=>size==='shelf'?[SHELF_PRINT.count,SHELF_PRINT.orientation]:sizes[size];

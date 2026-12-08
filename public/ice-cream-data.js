@@ -6,7 +6,7 @@ window.IceCreamLists = (() => {
   const normalize = value => digits(value).normalize('NFKC').replace(/[أإآ]/g, 'ا').replace(/ى/g, 'ي').replace(/ة/g, 'ه').replace(/[\sـ\u200e\u200f]+/g, '').toLowerCase();
   const layouts = {
     stacked:{label:'٣ أعمدة — الاسم فوق',description:'الاسم أعلى السعر والباركود',columns:3,rows:1,slotWidth:70,slotHeight:297,barcodeWidth:34,nameSize:3.8,nameMin:3.3,priceSize:6.2,priceMin:4.2},
-    inline:{label:'٣ أعمدة — حقول متجاورة',description:'الاسم ثم السعر ثم الباركود في الصف نفسه',columns:3,rows:1,slotWidth:70,slotHeight:297,barcodeWidth:26,nameSize:3,nameMin:2.4,priceSize:3.4,priceMin:2.8},
+    inline:{label:'٣ أعمدة — حقول متجاورة',description:'الاسم ثم السعر ثم الباركود في الصف نفسه',columns:3,rows:1,slotWidth:70,slotHeight:297,barcodeWidth:21,nameSize:3.5,nameMin:2.9,priceSize:4.2,priceMin:3.3},
     'two-columns':{label:'عمودان — عرض مريح',description:'عمودان طوليان بمساحة أوسع للأسماء',columns:2,rows:1,slotWidth:105,slotHeight:297,barcodeWidth:40,nameSize:4.3,nameMin:3.6,priceSize:7,priceMin:4.5},
     'single-column':{label:'عمود واحد — قائمة كبيرة',description:'قائمة كبيرة كاملة بعرض ورقة A4',columns:1,rows:1,slotWidth:210,slotHeight:297,barcodeWidth:45,nameSize:5.2,nameMin:4.2,priceSize:9,priceMin:6},
     'wide-three':{label:'٣ أقسام عرضية',description:'مثل الفورمة الأولى: الاسم والسعر والباركود متجاورة',columns:1,rows:3,slotWidth:210,slotHeight:99,barcodeWidth:34,nameSize:4,nameMin:3.4,priceSize:4.5,priceMin:4.1},

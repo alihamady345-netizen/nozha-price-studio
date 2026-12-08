@@ -1,21 +1,25 @@
 'use strict';
 (() => {
   const el = id => document.getElementById(id), model = window.IceCreamLists, h = escapeHtml;
-  const key = 'pricedesk-ice-cream-v1', params = new URL(location.href).searchParams;
-  const data = {active:false, brand:params.get('brand') === 'karaz' ? 'karaz' : 'nozha', perSection:params.get('rows') === '10' ? 10 : 9, mono:params.get('output') !== 'color', page:0, supplier:'', query:'', items:[], selected:new Set(), source:''};
-  let busy = false, loaded = false, loading, seed, seedVersion, logoId = 0;
+  const params = new URL(location.href).searchParams;
+  const data = {active:false, category:'icecream', brand:params.get('brand') === 'karaz' ? 'karaz' : 'nozha', perSection:params.get('rows') === '10' ? 10 : 9, mono:params.get('output') !== 'color', page:0, supplier:'', query:'', items:[], selected:new Set(), source:''};
+  let busy = false, loaded = false, loading, seed, seedVersion, logoId = 0, loadId = 0;
   const invalidPrices = new Set(), invalidBarcodes = new Set();
   const tab = document.createElement('button');
   tab.type = 'button'; tab.id = 'iceCreamMode'; tab.role = 'tab'; tab.textContent = 'آيس كريم';
   tab.setAttribute('aria-controls', 'iceCreamWorkspace'); tab.setAttribute('aria-selected', 'false');
   document.querySelector('.mode-navigation').append(tab);
+  const chickenTab = tab.cloneNode(); chickenTab.id = 'chilledChickenMode'; chickenTab.textContent = 'الدجاج المبرد'; document.querySelector('.mode-navigation').append(chickenTab);
+  const categoryTitle = () => data.category === 'chicken' ? 'الدجاج المبرد' : 'الآيس كريم';
+  const storageKey = () => data.category === 'chicken' ? 'pricedesk-chilled-chicken-v1' : 'pricedesk-ice-cream-v1';
+  const blankTemplate = () => loaded && data.category === 'chicken' && data.items.length === 0;
   const root = document.createElement('main'); root.id = 'iceCreamWorkspace'; root.className = 'ice-workspace'; root.dir = 'rtl'; root.hidden = true;
-  root.innerHTML = `<header class="ice-intro"><div><h1>فورمة الآيس كريم — كرز ونزهة</h1><p>كل صنف في سطر، والسعر بجانبه. ثلاثة أقسام متساوية في ورقة A4.</p></div><span class="ice-intro-badge" dir="ltr">A4 · 3 × 99 mm</span></header>
+  root.innerHTML = `<header class="ice-intro"><div><h1>فورمة الآيس كريم — كرز ونزهة</h1><p>ثلاثة أعمدة طولية في ورقة A4: اسم الصنف، وتحته السعر والباركود.</p></div><span class="ice-intro-badge" dir="ltr">A4 · 3 × 70 mm</span></header>
   <div class="ice-layout"><aside class="ice-controls">
     <section class="ice-control-block"><h2>العلامة التجارية</h2><div class="ice-brands" role="group" aria-label="شعار قائمة الآيس كريم"><button type="button" data-ice-brand="nozha" aria-pressed="true"><span class="brand-art nozha-art"><img src="assets/nozha.jpg" alt="شعار نزهة الأصلي"></span>نزهة</button><button type="button" data-ice-brand="karaz" aria-pressed="false"><span class="brand-art karaz-art"><img src="assets/karaz.jpg" alt="شعار كرز الأصلي"></span>كرز</button></div></section>
-    <section class="ice-control-block"><h2>عدد الأصناف في كل قسم</h2><div class="ice-capacity" role="group" aria-label="سطور قسم الآيس كريم"><button type="button" data-ice-lines="9" aria-pressed="true"><strong>9</strong><span>أصناف في القسم</span></button><button type="button" data-ice-lines="10" aria-pressed="false"><strong>10</strong><span>أصناف في القسم</span></button></div><p id="iceCapacityNote"></p></section>
+    <section class="ice-control-block"><h2>عدد الأصناف في كل عمود</h2><div class="ice-capacity" role="group" aria-label="سطور قسم الآيس كريم"><button type="button" data-ice-lines="9" aria-pressed="true"><strong>9</strong><span>أصناف في العمود</span></button><button type="button" data-ice-lines="10" aria-pressed="false"><strong>10</strong><span>أصناف في العمود</span></button></div><p id="iceCapacityNote"></p></section>
     <section class="ice-control-block"><h2>ألوان الطباعة</h2><div class="ice-output-colors" role="group" aria-label="ألوان قائمة الآيس كريم"><button type="button" data-ice-output="mono" aria-pressed="true">أبيض وأسود</button><button type="button" data-ice-output="color" aria-pressed="false">ألوان الشعار</button></div></section>
-    <div class="ice-outputs"><button type="button" class="primary" id="iceTestPrint">طباعة ورقة واحدة فقط</button><div class="ice-single-section"><label for="iceSectionChoice">القسم المطلوب<select id="iceSectionChoice"></select></label><button type="button" class="secondary" id="iceSectionPrint">طباعة قسم واحد فقط</button><small>بنفس المقاس أعلى ورقة A4.</small></div><button type="button" class="print-button" id="icePrint">طباعة جميع الصفحات المحددة</button><button type="button" class="secondary" id="iceDownload">تنزيل PDF</button><p class="ice-save-note">ورق A4 عمودي · الحجم الفعلي 100% · دون ملاءمة الصفحة.</p></div>
+    <div class="ice-outputs"><button type="button" class="primary" id="iceTestPrint">طباعة ورقة واحدة فقط</button><div class="ice-single-section"><label for="iceSectionChoice">القسم المطلوب<select id="iceSectionChoice"></select></label><button type="button" class="secondary" id="iceSectionPrint">طباعة قسم واحد فقط</button><small>عمود واحد بنفس المقاس على ورقة A4.</small></div><button type="button" class="print-button" id="icePrint">طباعة جميع الصفحات المحددة</button><button type="button" class="secondary" id="iceDownload">تنزيل PDF</button><p class="ice-save-note">ورق A4 عمودي · الحجم الفعلي 100% · دون ملاءمة الصفحة.</p></div>
   </aside><section class="ice-preview"><div class="ice-preview-bar"><div><h2>معاينة قائمة الأسعار</h2><p id="icePlanSummary"></p></div><span class="preview-badge" id="iceBrandBadge"></span></div><div class="ice-stage"><div class="ice-paper-frame" id="icePaperFrame"><div class="ice-paper-preview" id="icePreview"></div></div></div><div class="ice-page-controls"><button type="button" class="secondary" id="icePrev">السابق</button><span id="icePageNumber"></span><button type="button" class="secondary" id="iceNext">التالي</button></div><p class="ice-status" id="iceStatus" role="status" aria-live="polite"></p></section></div>
   <section class="ice-source"><div class="ice-source-head"><div><h2>أصناف الآيس كريم وأسعارها</h2><p id="iceSourceSummary">جارٍ تحميل الأسعار المرفقة…</p></div><label class="ice-upload">رفع ملف أسعار آخر<input id="iceFile" type="file" accept=".xlsx,.xls,.csv,.tsv" aria-label="رفع ملف أسعار الآيس كريم"></label></div>
     <form id="iceEntryForm" class="ice-entry-form"><div class="ice-entry-heading"><h3>إضافة صنف جديد</h3><p>اكتب بيانات الصنف وسيظهر في القائمة جاهزًا للطباعة.</p></div><div class="ice-entry-fields">
@@ -25,7 +29,7 @@
       <label for="iceNewUnit">الوحدة<input id="iceNewUnit" maxlength="40" value="حبة"></label>
       <label for="iceNewBarcode">باركود العبوة <small>اختياري</small><input id="iceNewBarcode" maxlength="40" inputmode="numeric" dir="ltr" placeholder="أدخل الباركود يدويًا"></label>
       <label for="iceNewCode">رقم الصنف <small>اختياري</small><input id="iceNewCode" maxlength="80" dir="ltr" placeholder="يُنشأ تلقائيًا إن تُرك فارغًا"></label>
-      <button type="submit" class="primary" id="iceAddItem">إضافة إلى قائمة الأسعار</button></div><p id="iceEntryStatus" class="ice-entry-status" role="status" aria-live="polite">الأصناف المضافة وتعديلات الأسعار تُحفظ على هذا الجهاز.</p></form>
+      <button type="submit" class="primary" id="iceAddItem">إضافة إلى قائمة الأسعار</button></div><p id="iceEntryStatus" class="ice-entry-status" role="status" aria-live="polite">لكل فورمة قائمة مستقلة. الأصناف وتعديلات الأسعار تُحفظ على هذا الجهاز.</p></form>
     <div class="ice-filter-bar"><label for="iceSearch">البحث بالاسم أو رقم الصنف<input id="iceSearch" type="search" maxlength="120" autocomplete="off" placeholder="اكتب اسم الصنف أو رقمه"></label><label for="iceSupplier">الشركة<select id="iceSupplier"><option value="">جميع الشركات</option></select></label></div>
     <div class="ice-filter-actions"><button type="button" class="secondary" id="iceSelectVisible">تحديد نتائج البحث</button><button type="button" class="secondary" id="iceDeselectVisible">إلغاء تحديد نتائج البحث</button><button type="button" class="text-button" id="iceReset">استعادة أسعار الملف الأصلي</button><p id="iceVisibleCount"></p></div>
     <div class="ice-table-wrap"><table class="ice-edit-table"><thead><tr><th>طباعة</th><th>الصنف / رقم الصنف</th><th>الشركة</th><th>سعر البيع بالريال</th><th>الباركود اليدوي</th></tr></thead><tbody id="iceRows"></tbody></table></div><p class="ice-save-note" id="iceSaveNote">يُستخدم رقم الصنف للباركود، ويمكن إدخال باركود العبوة بدلًا منه. الإضافات وتعديلات الأسعار والباركود محفوظة على هذا الجهاز.</p>
@@ -34,16 +38,16 @@
 
   function visible() { return model.filter(data.items, data); }
   function selected() { return visible().filter(item => data.selected.has(item.code)); }
-  function currentPlan() { return model.plan(selected(), data.perSection); }
+  function currentPlan() { return blankTemplate() ? {pages:[[0,1,2].map(() => ({supplier:'',items:[],blank:true}))], sections:3, items:0, perSection:data.perSection} : model.plan(selected(), data.perSection); }
   function status(message, error = false) { el('iceStatus').textContent = message; el('iceStatus').classList.toggle('is-error', error); }
   function save() {
     if (!loaded) return;
-    try { localStorage.setItem(key, JSON.stringify({seedVersion, items:data.items, selected:[...data.selected], source:data.source, brand:data.brand, perSection:data.perSection, mono:data.mono, supplier:data.supplier, query:data.query})); }
+    try { localStorage.setItem(storageKey(), JSON.stringify({seedVersion, items:data.items, selected:[...data.selected], source:data.source, brand:data.brand, perSection:data.perSection, mono:data.mono, supplier:data.supplier, query:data.query})); }
     catch { el('iceSaveNote').textContent = 'الطباعة متاحة، لكن تعذّر حفظ تعديلات هذه القائمة على هذا الجهاز.'; }
   }
   function updateUrl() {
     const url = new URL(location.href);
-    url.searchParams.set('view', 'icecream'); url.searchParams.set('brand', data.brand);
+    url.searchParams.set('view', data.category); url.searchParams.set('brand', data.brand);
     url.searchParams.set('rows', String(data.perSection)); url.searchParams.set('output', data.mono ? 'mono' : 'color');
     history.replaceState(null, '', url);
   }
@@ -73,29 +77,33 @@
     if (!section) return '<div class="ice-panel-slot" aria-hidden="true"></div>';
     const units = [...new Set(section.items.map(item => item.unit))], commonUnit = units.length === 1 ? units[0] : '';
     const priceTitle = commonUnit === 'حبة' ? 'سعر الحبة' : commonUnit ? 'السعر / ' + commonUnit : 'السعر';
-    return `<div class="ice-panel-slot"><article class="ice-panel" data-brand="${data.brand}" style="--ice-lines:${data.perSection}" aria-label="أسعار الآيس كريم — ${h(section.supplier)}"><header class="ice-panel-head"><div class="ice-logo-lockup">${logo()}</div><div class="ice-title"><div class="ice-title-lockup"><svg class="ice-cone-art" viewBox="0 0 32 42" aria-hidden="true"><g fill="none" stroke="#555" stroke-width="1.3" stroke-linejoin="round"><path d="M8 23h16L16 40zM8 23c-5-1-5-8 0-10-1-6 4-11 8-11s9 5 8 11c5 2 5 9 0 10M7 17h18M11 29l9 4M13 24l9 5M20 24l-9 5"/></g></svg><div><h2>أسعار الآيس كريم</h2></div></div><p><span>${h(section.supplier)}</span><small class="ice-price-heading ice-unit-note">${h(priceTitle)}<img src="assets/saudi-riyal.svg" alt="ريال سعودي"></small></p></div><div class="ice-numeric-heading"><span class="ice-barcode-heading">الباركود</span></div></header><div class="ice-price-list" role="table" aria-label="الصنف والسعر">${Array.from({length:data.perSection}, (_, index) => {
+    return `<div class="ice-panel-slot"><article class="ice-panel" data-brand="${data.brand}" style="--ice-lines:${data.perSection}" aria-label="أسعار ${categoryTitle()} — ${h(section.supplier)}"><header class="ice-panel-head"><div class="ice-logo-lockup">${logo()}</div><div class="ice-title"><div class="ice-title-lockup">${data.category === 'chicken' ? `<svg class="ice-cone-art" viewBox="0 0 40 40" aria-hidden="true"><g fill="none" stroke="#555" stroke-width="1.3" stroke-linejoin="round"><path d="M23 7c10-4 17 8 10 15-4 4-9 3-12 0l-9 9c-1 5-8 5-8 1-5-1-3-7 1-7l10-10c-1-4 2-7 8-8z"/><path d="M18 12c4-4 10-3 12 2"/></g></svg>` : `<svg class="ice-cone-art" viewBox="0 0 32 42" aria-hidden="true"><g fill="none" stroke="#555" stroke-width="1.3" stroke-linejoin="round"><path d="M8 23h16L16 40zM8 23c-5-1-5-8 0-10-1-6 4-11 8-11s9 5 8 11c5 2 5 9 0 10M7 17h18M11 29l9 4M13 24l9 5M20 24l-9 5"/></g></svg>`}<div><h2>أسعار ${categoryTitle()}</h2></div></div><p><span>${h(section.supplier || 'اسم الشركة')}</span><small class="ice-price-heading ice-unit-note">${h(priceTitle)}<img src="assets/saudi-riyal.svg" alt="ريال سعودي"></small></p></div><div class="ice-numeric-heading"><span class="ice-barcode-heading">الباركود</span></div></header><div class="ice-price-list" role="table" aria-label="الصنف والسعر">${Array.from({length:data.perSection}, (_, index) => {
       const item = section.items[index];
-      return item ? `<div class="ice-line" role="row" data-ice-code="${h(item.code)}"><div class="ice-name" role="cell"><span class="ice-name-text">${h(model.displayName(item.name))}${!commonUnit && item.unit ? `<span class="ice-row-unit">${h(item.unit)}</span>` : ''}</span><i class="ice-leader" aria-hidden="true"></i></div><div class="ice-price-value" role="cell" dir="ltr">${h(item.price)}</div>${barcodeMarkup(item)}</div>` : '<div class="ice-line is-empty" aria-hidden="true"></div>';
+      return item ? `<div class="ice-line" role="row" data-ice-code="${h(item.code)}"><div class="ice-name" role="cell"><span class="ice-name-text">${h(model.displayName(item.name))}${!commonUnit && item.unit ? `<span class="ice-row-unit">${h(item.unit)}</span>` : ''}</span><i class="ice-leader" aria-hidden="true"></i></div><div class="ice-price-value" role="cell" dir="ltr">${h(item.price)}</div>${barcodeMarkup(item)}</div>` : section.blank ? '<div class="ice-line is-blank"><div class="ice-name">اسم الصنف</div><div class="ice-price-value"></div><div class="ice-barcode-placeholder">الباركود</div></div>' : '<div class="ice-line is-empty" aria-hidden="true"></div>';
     }).join('')}</div><footer class="ice-panel-foot"><i aria-hidden="true"></i><strong>الجودة <b>◇</b> السعر <b>◇</b> الخدمة</strong><i aria-hidden="true"></i></footer></article></div>`;
   }
   function sheet(sections) {
     const page = document.createElement('div'); page.className = 'ice-sheet ice-sheet-with-barcodes' + (data.mono ? ' ice-sheet-mono' : '');
     page.style.width = '210mm'; page.style.height = '297mm';
-    page.innerHTML = Array.from({length:3}, (_, i) => sectionMarkup(sections[i])).join('') + [99, 198].flatMap(y => ['left', 'right'].map(side => `<i class="ice-cut-mark is-${side}" style="top:${y}mm" aria-hidden="true"></i>`)).join('');
+    page.innerHTML = Array.from({length:3}, (_, i) => sectionMarkup(sections[i])).join('') + [70, 140].flatMap(x => ['top', 'bottom'].map(side => `<i class="ice-cut-mark is-${side}" style="left:${x}mm" aria-hidden="true"></i>`)).join('');
     return page;
   }
   function fitSheet(page) {
     const invalid = page.querySelector('[data-ice-barcode-error]');
     if (invalid) throw new Error(invalid.dataset.iceBarcodeError);
-    for (const field of page.querySelectorAll('.ice-name, .ice-price-value')) {
-      const name = field.classList.contains('ice-name'); let size = name ? 4 : 4.5;
-      const minimum = name ? 3.4 : 4.1; field.style.fontSize = size + 'mm';
-      while ((field.scrollWidth > field.clientWidth + 1 || field.scrollHeight > field.parentElement.clientHeight + 1) && size > minimum) { size = Math.max(minimum, size - .1); field.style.fontSize = size + 'mm'; }
-      if (field.scrollWidth > field.clientWidth + 1 || field.scrollHeight > field.parentElement.clientHeight + 1) throw new Error('اسم الصنف أو السعر لا يتسع لسطر واضح. راجع الصنف رقم ' + field.parentElement.dataset.iceCode + ' في الملف.');
+    for (const field of page.querySelectorAll('.ice-line:not(.is-blank) .ice-name, .ice-price-value:not(:empty)')) {
+      const name = field.classList.contains('ice-name'), content = name ? field.querySelector('.ice-name-text') : field;
+      if (!content) continue;
+      let size = name ? 3.8 : 6.2; const minimum = name ? 3.3 : 4.2;
+      const overflow = () => content.scrollWidth > field.clientWidth + 1 || (name ? content.scrollHeight > field.clientHeight + 1 : field.scrollHeight > field.clientHeight + 1);
+      field.style.fontSize = size + 'mm';
+      while (overflow() && size > minimum) { size = Math.max(minimum, size - .1); field.style.fontSize = size + 'mm'; }
+      if (overflow()) throw new Error('النص أو السعر أطول من المساحة المتاحة. اختصر وصف الصنف رقم ' + field.closest('.ice-line').dataset.iceCode + '.');
     }
   }
+
   function syncButtons() {
-    const disabled = busy || !loaded || !selected().length || invalidPrices.size > 0 || invalidBarcodes.size > 0;
+    const disabled = busy || !loaded || (!selected().length && !blankTemplate()) || invalidPrices.size > 0 || invalidBarcodes.size > 0;
     for (const id of ['icePrint', 'iceDownload', 'iceTestPrint', 'iceSectionPrint']) el(id).disabled = disabled;
     for (const id of ['iceFile', 'iceReset', 'iceSelectVisible', 'iceDeselectVisible', 'iceSearch', 'iceSupplier', 'iceSectionChoice']) el(id).disabled = busy || !loaded;
     for (const field of el('iceEntryForm').querySelectorAll('input, button')) field.disabled = busy || !loaded;
@@ -114,7 +122,7 @@
     el('icePlanSummary').textContent = `${plan.items} صنف محدد · ${plan.sections} قسم · ${plan.pages.length} ورقة A4`;
     el('icePageNumber').textContent = plan.pages.length ? `ورقة ${data.page + 1} من ${plan.pages.length}` : 'لا توجد أصناف محددة';
     el('icePrev').disabled = busy || data.page === 0; el('iceNext').disabled = busy || data.page >= plan.pages.length - 1;
-    el('iceCapacityNote').textContent = `٣ أقسام متساوية · حتى ${data.perSection * 3} صنفًا في الورقة. كل شركة داخل قسم مستقل.`;
+    el('iceCapacityNote').textContent = `٣ أعمدة طولية متساوية · حتى ${data.perSection * 3} صنفًا في الورقة. كل شركة داخل عمود مستقل.`;
     el('iceBrandBadge').textContent = data.brand === 'karaz' ? 'كرز' : 'نزهة'; root.dataset.brand = data.brand;
     for (const b of root.querySelectorAll('[data-ice-brand]')) b.setAttribute('aria-pressed', String(b.dataset.iceBrand === data.brand));
     for (const b of root.querySelectorAll('[data-ice-lines]')) b.setAttribute('aria-pressed', String(Number(b.dataset.iceLines) === data.perSection));
@@ -141,16 +149,22 @@
   function refresh() { refreshSuppliers(); renderRows(); renderPreview(); }
   async function ensureData() {
     if (loaded) { refresh(); return; } if (loading) return loading;
-    status('جارٍ تحميل ملف الأسعار المرفق…');
+    const request = ++loadId, category = data.category;
+    status('جارٍ تحميل قائمة الأسعار…');
     loading = (async () => {
-      const response = await fetch('assets/ice-cream-prices.json?v=20261208');
-      if (!response.ok) throw new Error('تعذّر تحميل الأسعار. حدّث الصفحة وأعد المحاولة.');
-      const source = await response.json(); seed = model.validate(source.items); seedVersion = source.version;
+      let source = {items:[], version:'chilled-chicken-v1', source:'إدخال يدوي — الدجاج المبرد'};
+      if (category === 'icecream') {
+        const response = await fetch('assets/ice-cream-prices.json?v=20261208');
+        if (!response.ok) throw new Error('تعذّر تحميل الأسعار. حدّث الصفحة وأعد المحاولة.');
+        source = await response.json();
+      }
+      if (request !== loadId) return;
+      seed = source.items.length ? model.validate(source.items) : []; seedVersion = source.version;
       data.items = seed.map(item => ({...item})); data.source = source.source; data.selected = new Set(data.items.map(item => item.code));
       try {
-        const saved = JSON.parse(localStorage.getItem(key) || 'null');
+        const saved = JSON.parse(localStorage.getItem(storageKey()) || 'null');
         if (saved?.seedVersion === seedVersion) {
-          data.items = model.validate(saved.items); data.source = String(saved.source || source.source);
+          data.items = saved.items.length ? model.validate(saved.items) : []; data.source = String(saved.source || source.source);
           const codes = new Set(data.items.map(item => item.code));
           if (Array.isArray(saved.selected)) data.selected = new Set(saved.selected.filter(code => codes.has(code)));
           if (!params.has('brand') && ['nozha', 'karaz'].includes(saved.brand)) data.brand = saved.brand;
@@ -159,24 +173,37 @@
           data.supplier = String(saved.supplier || ''); data.query = String(saved.query || '');
         }
       } catch { /* A damaged local copy never replaces the validated source. */ data.items = seed.map(item => ({...item})); data.source = source.source; data.selected = new Set(seed.map(item => item.code)); }
-      loaded = true; refresh(); status('تم تحميل جميع أصناف الملف وأسعار البيع.');
-    })().catch(error => { status(error.message, true); syncButtons(); }).finally(() => { loading = null; });
+      loaded = true; refresh(); status(data.items.length ? 'تم تحميل قائمة الأصناف وأسعار البيع.' : 'فورمة الدجاج المبرد جاهزة. أضف الأصناف يدويًا أو ارفع ملف أسعار الدجاج.');
+    })().catch(error => { if (request === loadId) { status(error.message, true); syncButtons(); } }).finally(() => { if (request === loadId) loading = null; });
     return loading;
   }
   function leave() {
     if (!data.active) return;
-    data.active = false; root.hidden = true; tab.setAttribute('aria-selected', 'false'); document.body.classList.remove('ice-active');
+    data.active = false; root.hidden = true; tab.setAttribute('aria-selected', 'false'); chickenTab.setAttribute('aria-selected', 'false'); document.body.classList.remove('ice-active');
     el('printRoot').replaceChildren(); printPrepared = false;
   }
-  async function enter() {
+  async function enter(category = 'icecream') {
+    if (busy) return;
+    if (category !== data.category) {
+      save(); loadId++; loading = null; loaded = false; seed = null;
+      data.category = category; data.items = []; data.selected = new Set(); data.source = ''; data.page = 0; data.supplier = ''; data.query = '';
+      invalidPrices.clear(); invalidBarcodes.clear();
+      for (const input of el('iceEntryForm').querySelectorAll('input')) input.value = input.id === 'iceNewUnit' ? 'حبة' : '';
+      el('iceEntryStatus').textContent = 'لكل فورمة قائمة مستقلة. الأصناف وتعديلات الأسعار تُحفظ على هذا الجهاز.';
+    }
+    root.querySelector('.ice-intro h1').textContent = 'فورمة ' + categoryTitle() + ' — كرز ونزهة';
+    root.querySelector('.ice-source-head h2').textContent = 'أصناف ' + categoryTitle() + ' وأسعارها';
+    el('iceFile').setAttribute('aria-label', 'رفع ملف أسعار ' + categoryTitle());
+    el('iceNewName').placeholder = category === 'chicken' ? 'مثال: دجاج مبرد 1200 جم' : 'مثال: آيس كريم فانيليا 120 مل';
+    el('iceReset').textContent = category === 'chicken' ? 'إفراغ قائمة الدجاج المبرد' : 'استعادة أسعار الملف الأصلي';
     window.bundleStudio?.leave(); window.designStudio?.leave(); window.offerStudio.setMode(false);
     data.active = true; root.hidden = false; document.body.classList.add('ice-active');
     for (const id of ['pricesWorkspace', 'offersWorkspace', 'designsWorkspace', 'bundleWorkspace']) el(id).hidden = true;
     for (const id of ['pricesMode', 'offersMode', 'designsMode', 'bundleMode']) el(id).setAttribute('aria-selected', 'false');
-    tab.setAttribute('aria-selected', 'true'); updateUrl(); renderPreview(); await ensureData();
+    tab.setAttribute('aria-selected', String(category === 'icecream')); chickenTab.setAttribute('aria-selected', String(category === 'chicken')); updateUrl(); renderPreview(); await ensureData();
   }
   function prepare({test = false, section = null} = {}) {
-    if (!loaded || invalidPrices.size || invalidBarcodes.size || !selected().length) { status(invalidPrices.size || invalidBarcodes.size ? 'صحّح الأسعار أو الباركود غير الصالح قبل الطباعة.' : 'حدد صنفًا واحدًا على الأقل.', true); return false; }
+    if (!loaded || invalidPrices.size || invalidBarcodes.size || (!selected().length && !blankTemplate())) { status(invalidPrices.size || invalidBarcodes.size ? 'صحّح الأسعار أو الباركود غير الصالح قبل الطباعة.' : 'حدد صنفًا واحدًا على الأقل.', true); return false; }
     const plan = currentPlan();
     if (section !== null && !plan.pages[data.page]?.[section]) { status('اختر قسمًا متاحًا للطباعة.', true); return false; }
     const pages = section !== null ? [[plan.pages[data.page][section]]] : test ? [plan.pages[data.page]] : plan.pages;
@@ -210,7 +237,7 @@
         catch { return []; }
       }).join('\n');
       pdf.viewerPreferences?.({PrintScaling:'None', PickTrayByPDFSize:true});
-      pdf.setProperties({title:`أسعار الآيس كريم — ${data.brand === 'karaz' ? 'كرز' : 'نزهة'}`, creator:'PriceDesk Studio'});
+      pdf.setProperties({title:`أسعار ${categoryTitle()} — ${data.brand === 'karaz' ? 'كرز' : 'نزهة'}`, creator:'PriceDesk Studio'});
       for (let i = 0; i < pages.length; i++) {
         const page = pages[i]; host.replaceChildren(page);
         if (i) pdf.addPage([210,297], 'portrait');
@@ -220,7 +247,7 @@
           const slot = slots[j]; if (!slot.querySelector('.ice-panel')) continue;
           const style = slot.getAttribute('style');
           try {
-            Object.assign(slot.style, {position:'absolute', left:'0', top:'0', width:'210mm', height:'99mm'});
+            Object.assign(slot.style, {position:'absolute', left:'0', top:'0', width:'70mm', height:'297mm'});
             const canvas = await window.html2canvas(slot, {scale:300/96, backgroundColor:'#fff', useCORS:true, logging:false, scrollX:0, scrollY:0,
               ignoreElements:e => e.parentElement === document.body && e.id !== 'printRoot', windowWidth:Math.max(document.documentElement.clientWidth,794), windowHeight:Math.max(document.documentElement.clientHeight,1123),
               async onclone(clone) {
@@ -232,13 +259,13 @@
             });
             if (!canvas.width || !canvas.height) throw new Error('تعذّر تجهيز صورة قسم الأسعار.');
             if (data.mono) grayscaleCanvas(canvas);
-            pdf.addImage(canvas.toDataURL('image/jpeg', .98), 'JPEG', 0, j * 99, 210, 99, undefined, 'FAST'); canvas.width = canvas.height = 1;
+            pdf.addImage(canvas.toDataURL('image/jpeg', .98), 'JPEG', (2 - j) * 70, 0, 70, 297, undefined, 'FAST'); canvas.width = canvas.height = 1;
           } finally { if (style === null) slot.removeAttribute('style'); else slot.setAttribute('style', style); }
         }
         pdf.setDrawColor(110); pdf.setLineWidth(.15);
-        for (const y of [99, 198]) { pdf.line(1,y,4,y); pdf.line(206,y,209,y); }
+        for (const x of [70, 140]) { pdf.line(x,1,x,4); pdf.line(x,293,x,296); }
       }
-      const filename = `Ice_Cream_${data.brand}_A4_3x${data.perSection}${section !== null ? '_Single_Section' : test ? '_Single_Page' : ''}_${data.mono ? 'BW' : 'Color'}.pdf`;
+      const filename = `${data.category === 'chicken' ? 'Chilled_Chicken' : 'Ice_Cream'}_Vertical_${data.brand}_A4_3x${data.perSection}${section !== null ? '_Single_Section' : test ? '_Single_Page' : ''}_${data.mono ? 'BW' : 'Color'}.pdf`;
       if (forPrint) { showPricePrintPreview(pdf.output('blob'), filename, pages); status('نسخة الطباعة جاهزة. اختر A4 والحجم الفعلي 100%.'); }
       else { await pdf.save(filename, {returnPromise:true}); status(`تم تنزيل ${pages.length} ورقة A4 جاهزة للطباعة.`); }
     } catch (error) { status(error.message || 'تعذّر تجهيز ملف الطباعة. أعد المحاولة.', true); }
@@ -248,7 +275,8 @@
       busy = false; syncButtons(); if (prepared) { el('icePrev').disabled = data.page === 0; el('iceNext').disabled = data.page >= currentPlan().pages.length - 1; }
     }
   }
-  tab.addEventListener('click', enter);
+  tab.addEventListener('click', () => enter('icecream'));
+  chickenTab.addEventListener('click', () => enter('chicken'));
   for (const id of ['pricesMode','offersMode','designsMode','bundleMode']) el(id).addEventListener('click', leave, true);
   document.addEventListener('pricing:mode', () => { if (data.active) leave(); });
   for (const b of root.querySelectorAll('[data-ice-brand]')) b.addEventListener('click', () => { data.brand = b.dataset.iceBrand; status(''); updateUrl(); save(); renderPreview(); });
@@ -305,8 +333,8 @@
     finally { el('iceFile').value = ''; busy = false; syncButtons(); }
   });
   el('iceReset').onclick = () => {
-    if (!seed || !confirm('هل تريد إلغاء تعديلات هذه القائمة والعودة إلى أسعار الملف الأصلي؟')) return;
-    data.items = seed.map(item => ({...item})); data.selected = new Set(seed.map(item => item.code)); data.source = 'الامل.xlsx'; data.supplier = ''; data.query = ''; data.page = 0; invalidPrices.clear(); invalidBarcodes.clear(); refresh(); save(); status('تمت استعادة أسعار الملف الأصلي.');
+    if (!seed || !confirm(data.category === 'chicken' ? 'هل تريد حذف أصناف الدجاج المبرد المحفوظة على هذا الجهاز؟' : 'هل تريد إلغاء تعديلات هذه القائمة والعودة إلى أسعار الملف الأصلي؟')) return;
+    data.items = seed.map(item => ({...item})); data.selected = new Set(seed.map(item => item.code)); data.source = data.category === 'chicken' ? 'إدخال يدوي — الدجاج المبرد' : 'الامل.xlsx'; data.supplier = ''; data.query = ''; data.page = 0; invalidPrices.clear(); invalidBarcodes.clear(); refresh(); save(); status(data.category === 'chicken' ? 'قائمة الدجاج المبرد فارغة وجاهزة للإدخال.' : 'تمت استعادة أسعار الملف الأصلي.');
   };
   el('iceSectionPrint').onclick = () => output({forPrint:true, section:Number(el('iceSectionChoice').value)});
   el('iceTestPrint').onclick = () => output({forPrint:true, test:true}); el('icePrint').onclick = () => output({forPrint:true}); el('iceDownload').onclick = () => output();
@@ -314,5 +342,5 @@
   window.addEventListener('resize', resize); document.fonts.ready.then(() => { if (data.active && loaded) renderPreview(); });
   for (const button of document.querySelectorAll('[data-language]')) button.addEventListener('click', () => { if (data.active) { root.dir = 'rtl'; renderPreview(); } });
   window.iceCreamStudio = {get active() { return data.active; }, syncButtons, leave, preparePrint:() => prepare({test:true})};
-  renderPreview(); if (params.get('view') === 'icecream') enter();
+  renderPreview(); if (['icecream','chicken'].includes(params.get('view'))) enter(params.get('view'));
 })();

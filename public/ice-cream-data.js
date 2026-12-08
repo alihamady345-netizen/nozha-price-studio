@@ -20,7 +20,13 @@ window.IceCreamLists = (() => {
       if (codes.has(code)) throw new Error(`رقم الصنف مكرر: ${code}`);
       if (name.length > 180 || supplier.length > 80 || unit.length > 40) throw new Error(`النص أطول من الحد المسموح: ${code}`);
       codes.add(code);
-      return {code, name, unit, price:money(item.price), supplier};
+      const result = {code, name, unit, price:money(item.price), supplier};
+      const barcode = digits(item.barcode);
+      if (barcode) {
+        if (!/^[\x20-\x7E]{1,40}$/.test(barcode)) throw new Error(`أدخل باركودًا من أرقام أو حروف إنجليزية، حتى ٤٠ رمزًا: ${code}`);
+        result.barcode = barcode;
+      }
+      return result;
     });
   }
   function filter(items, {supplier = '', query = ''} = {}) {
@@ -62,7 +68,8 @@ window.IceCreamLists = (() => {
         const name = clean(row.values[config.mapping.name]), price = row.values[config.mapping.price];
         if (normalize(name) === normalize('اسم الصنف') && normalize(price) === normalize('سعر البيع')) continue;
         try {
-          items.push({code:row.values[codeColumn], name, price:money(price), unit:row.values[config.mapping.unit] ?? '', supplier:sheet.name});
+          items.push({code:row.values[codeColumn], name, price:money(price), unit:row.values[config.mapping.unit] ?? '', supplier:sheet.name,
+            ...(config.mapping.barcode !== undefined && config.mapping.barcode !== codeColumn ? {barcode:row.values[config.mapping.barcode]} : {})});
         } catch (error) { throw new Error(`ورقة «${sheet.name}» — الصف ${row.number}: ${error.message}`); }
       }
     }

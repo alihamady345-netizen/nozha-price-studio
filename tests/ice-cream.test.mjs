@@ -45,6 +45,24 @@ assert.deepEqual(JSON.parse(JSON.stringify(reloaded)), JSON.parse(JSON.stringify
 assert.throws(() => model.append(items, {name:'صنف',price:'2',supplier:'شركة',code:items[0].code}, 'unused'), /مكرر/);
 assert.throws(() => model.append(items, {name:'صنف',price:'invalid',supplier:'شركة'}, 'new-code'), /صحيح/);
 assert.equal(items.length, 282, 'Rejected or added drafts do not mutate the original list');
+const withBarcode = model.append(items, {name:'آيس كريم بباركود يدوي',price:'2.50',supplier:'شركة',unit:'حبة',barcode:'٠٠١٢٣٤٥٦٧٨٩٠'}, 'manual-id');
+assert.equal(withBarcode.at(-1).barcode, '001234567890', 'Preserve barcode leading zeros and normalize Arabic digits');
+assert.equal(model.validate(JSON.parse(JSON.stringify(withBarcode))).at(-1).barcode, '001234567890');
+assert.equal(model.validate([{...withBarcode.at(-1),barcode:''}])[0].barcode, undefined, 'Clearing the override restores the unchanged item code');
+assert.throws(() => model.validate([{...items[0],barcode:'باركود'}]), /باركود/);
+const barcodeContext = vm.createContext({window:{},state:{language:'ar'},tr:value=>value,h:value=>String(value)});
+vm.runInContext(readFileSync(new URL('../public/assets/JsBarcode.all.min.js',import.meta.url),'utf8'), barcodeContext);
+barcodeContext.JsBarcode = barcodeContext.window.JsBarcode;
+const appSource = readFileSync(new URL('../public/app.js',import.meta.url),'utf8');
+vm.runInContext(appSource.slice(appSource.indexOf('function barcodeData('),appSource.indexOf('function validateProduct(')),barcodeContext);
+const iceSource = readFileSync(new URL('../public/ice-cream.js',import.meta.url),'utf8');
+vm.runInContext(iceSource.slice(iceSource.indexOf('function barcodeSpec('),iceSource.indexOf('function sectionMarkup(')),barcodeContext);
+for (const item of items) {
+  const barcode = barcodeContext.barcodeSpec(item);
+  assert.equal(barcode.value,item.code);
+  assert.ok(barcode.width <= 136, 'All supplied codes retain at least 0.25 mm per barcode module');
+}
+assert.equal(barcodeContext.barcodeSpec(withBarcode.at(-1)).value,'001234567890');
 
 const sheets = ['شركة أولى','شركة ثانية'].map((name, index) => ({name, rows:[{number:1,values:['رقم الصنف','اسم الصنف','الوحدة','سعر البيع']},{number:2,values:[String(index+1),'آيس كريم '+index,'حبة',index+.5]}]}));
 const workbook = {sheets, sheet:async index => sheets[index]};

@@ -5,12 +5,7 @@ window.IceCreamLists = (() => {
   const digits = value => clean(value).replace(/[٠-٩]/g, d => String(d.charCodeAt(0) - 0x660)).replace(/[۰-۹]/g, d => String(d.charCodeAt(0) - 0x6f0));
   const normalize = value => digits(value).normalize('NFKC').replace(/[أإآ]/g, 'ا').replace(/ى/g, 'ي').replace(/ة/g, 'ه').replace(/[\sـ\u200e\u200f]+/g, '').toLowerCase();
   const layouts = {
-    stacked:{label:'٣ أعمدة — الاسم فوق',description:'الاسم أعلى السعر والباركود',columns:3,rows:1,slotWidth:70,slotHeight:297,barcodeWidth:34,nameSize:3.8,nameMin:3.3,priceSize:6.2,priceMin:4.2},
-    inline:{label:'٣ أعمدة — حقول متجاورة',description:'الاسم ثم السعر ثم الباركود في الصف نفسه',columns:3,rows:1,slotWidth:70,slotHeight:297,barcodeWidth:21,nameSize:3.5,nameMin:2.9,priceSize:4.2,priceMin:3.3},
-    'two-columns':{label:'عمودان — عرض مريح',description:'عمودان طوليان بمساحة أوسع للأسماء',columns:2,rows:1,slotWidth:105,slotHeight:297,barcodeWidth:40,nameSize:4.3,nameMin:3.6,priceSize:7,priceMin:4.5},
-    'single-column':{label:'عمود واحد — قائمة كبيرة',description:'قائمة كبيرة كاملة بعرض ورقة A4',columns:1,rows:1,slotWidth:210,slotHeight:297,barcodeWidth:45,nameSize:5.2,nameMin:4.2,priceSize:9,priceMin:6},
-    'wide-three':{label:'٣ أقسام عرضية',description:'مثل الفورمة الأولى: الاسم والسعر والباركود متجاورة',columns:1,rows:3,slotWidth:210,slotHeight:99,barcodeWidth:34,nameSize:4,nameMin:3.4,priceSize:4.5,priceMin:4.1},
-    'wide-two':{label:'قسمان عرضيان',description:'قسمان بعرض الورقة وكتابة أكبر',columns:1,rows:2,slotWidth:210,slotHeight:148.5,barcodeWidth:40,nameSize:4.8,nameMin:3.8,priceSize:6.2,priceMin:4.5}
+    inline:{label:'الفورمة المعتمدة — ٣ أعمدة طولية',description:'اسم الصنف ثم السعر والباركود الرأسي في السطر نفسه',columns:3,rows:1,slotWidth:70,slotHeight:297,barcodeWidth:21,nameSize:3.5,nameMin:2.9,priceSize:4.2,priceMin:3.3}
   };
   function money(value) {
     const raw = digits(value).replace(/[٫,]/g, '.');

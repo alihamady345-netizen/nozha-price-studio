@@ -25,7 +25,7 @@ for (const count of [9, 10]) {
 assert.equal(model.plan(items.slice(0, 27), 9).pages.length, 1);
 assert.equal(model.plan(items.slice(0, 28), 9).pages.length, 2);
 assert.equal(model.plan([], 9).pages.length, 0);
-assert.equal(Object.keys(model.layouts).length,6);
+assert.deepEqual(Object.keys(model.layouts),['inline'],'Only the user-approved three-column form remains');
 for (const layout of Object.values(model.layouts)) {
   assert.equal(layout.columns * layout.slotWidth,210,'Every layout exactly fills the A4 width');
   assert.equal(layout.rows * layout.slotHeight,297,'Every layout exactly fills the A4 height');
@@ -61,7 +61,12 @@ assert.throws(() => model.append(items, {name:'صنف',price:'invalid',supplier:
 assert.equal(items.length, 282, 'Rejected or added drafts do not mutate the original list');
 const withBarcode = model.append(items, {name:'آيس كريم بباركود يدوي',price:'2.50',supplier:'شركة',unit:'حبة',barcode:'٠٠١٢٣٤٥٦٧٨٩٠'}, 'manual-id');
 assert.equal(withBarcode.at(-1).barcode, '001234567890', 'Preserve barcode leading zeros and normalize Arabic digits');
-assert.equal(model.validate(JSON.parse(JSON.stringify(withBarcode))).at(-1).barcode, '001234567890');
+const restoredBarcodeItem = model.validate(JSON.parse(JSON.stringify(withBarcode))).at(-1);
+assert.equal(restoredBarcodeItem.barcode, '001234567890');
+assert.equal(restoredBarcodeItem.supplier,'شركة','The company stays associated with the name, price and manual barcode after saving');
+const companySection = model.plan(model.filter(withBarcode,{supplier:'شركة'}),9).pages[0][0];
+assert.equal(companySection.supplier,restoredBarcodeItem.supplier);
+assert.deepEqual(JSON.parse(JSON.stringify(companySection.items[0])),JSON.parse(JSON.stringify(restoredBarcodeItem)));
 assert.equal(model.validate([{...withBarcode.at(-1),barcode:''}])[0].barcode, undefined, 'Clearing the override restores the unchanged item code');
 assert.throws(() => model.validate([{...items[0],barcode:'باركود'}]), /باركود/);
 const barcodeContext = vm.createContext({window:{},state:{language:'ar'},tr:value=>value,h:value=>String(value)});

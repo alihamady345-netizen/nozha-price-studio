@@ -2,7 +2,7 @@
 (() => {
   const el = id => document.getElementById(id), model = window.IceCreamLists, h = escapeHtml;
   const params = new URL(location.href).searchParams;
-  const data = {active:false, category:'icecream', layout:Object.hasOwn(model.layouts, params.get('layout')) ? params.get('layout') : 'stacked', brand:params.get('brand') === 'karaz' ? 'karaz' : 'nozha', perSection:params.get('rows') === '10' ? 10 : 9, mono:params.get('output') !== 'color', page:0, supplier:'', query:'', items:[], selected:new Set(), source:''};
+  const data = {active:false, category:'icecream', layout:Object.hasOwn(model.layouts, params.get('layout')) ? params.get('layout') : 'inline', brand:params.get('brand') === 'karaz' ? 'karaz' : 'nozha', perSection:params.get('rows') === '10' ? 10 : 9, mono:params.get('output') !== 'color', page:0, supplier:'', query:'', items:[], selected:new Set(), source:''};
   let busy = false, loaded = false, loading, seed, seedVersion, logoId = 0, loadId = 0;
   const invalidPrices = new Set(), invalidBarcodes = new Set();
   const tab = document.createElement('button');
@@ -16,18 +16,18 @@
   const sectionCount = () => geometry().columns * geometry().rows;
   const blankTemplate = () => loaded && data.category === 'chicken' && data.items.length === 0;
   const root = document.createElement('main'); root.id = 'iceCreamWorkspace'; root.className = 'ice-workspace'; root.dir = 'rtl'; root.hidden = true;
-  root.innerHTML = `<header class="ice-intro"><div><h1>فورمة الآيس كريم — كرز ونزهة</h1><p>ثلاثة أعمدة طولية في ورقة A4: اسم الصنف، وتحته السعر والباركود.</p></div><span class="ice-intro-badge" dir="ltr">A4 · 3 × 70 mm</span></header>
+  root.innerHTML = `<header class="ice-intro"><div><h1>فورمة الآيس كريم — كرز ونزهة</h1><p>ثلاثة أعمدة طولية في ورقة A4: اسم الصنف ثم السعر والباركود الرأسي.</p></div><span class="ice-intro-badge" dir="ltr">A4 · 3 × 70 mm</span></header>
   <div class="ice-layout"><aside class="ice-controls">
-    <section class="ice-control-block"><h2>طريقة عرض الأصناف</h2><div class="ice-layout-choice" role="group" aria-label="ست فورمات للأسعار">${Object.entries(model.layouts).map(([key, layout]) => `<button type="button" data-ice-layout="${key}" aria-pressed="${data.layout === key}">${layout.label}<br><small>${layout.description}</small></button>`).join('')}</div></section><section class="ice-control-block"><h2>العلامة التجارية</h2><div class="ice-brands" role="group" aria-label="شعار قائمة الآيس كريم"><button type="button" data-ice-brand="nozha" aria-pressed="true"><span class="brand-art nozha-art"><img src="assets/nozha.jpg" alt="شعار نزهة الأصلي"></span>نزهة</button><button type="button" data-ice-brand="karaz" aria-pressed="false"><span class="brand-art karaz-art"><img src="assets/karaz.jpg" alt="شعار كرز الأصلي"></span>كرز</button></div></section>
+    <section class="ice-control-block"><h2>الفورمة المعتمدة</h2><p>ثلاثة أعمدة طولية؛ اسم الصنف ثم السعر والباركود الرأسي، مع فاصل واضح بين الأصناف.</p></section><section class="ice-control-block"><h2>العلامة التجارية</h2><div class="ice-brands" role="group" aria-label="شعار قائمة الآيس كريم"><button type="button" data-ice-brand="nozha" aria-pressed="true"><span class="brand-art nozha-art"><img src="assets/nozha.jpg" alt="شعار نزهة الأصلي"></span>نزهة</button><button type="button" data-ice-brand="karaz" aria-pressed="false"><span class="brand-art karaz-art"><img src="assets/karaz.jpg" alt="شعار كرز الأصلي"></span>كرز</button></div></section>
     <section class="ice-control-block"><h2>عدد الأصناف في كل عمود</h2><div class="ice-capacity" role="group" aria-label="سطور قسم الآيس كريم"><button type="button" data-ice-lines="9" aria-pressed="true"><strong>9</strong><span>أصناف في العمود</span></button><button type="button" data-ice-lines="10" aria-pressed="false"><strong>10</strong><span>أصناف في العمود</span></button></div><p id="iceCapacityNote"></p></section>
     <section class="ice-control-block"><h2>ألوان الطباعة</h2><div class="ice-output-colors" role="group" aria-label="ألوان قائمة الآيس كريم"><button type="button" data-ice-output="mono" aria-pressed="true">أبيض وأسود</button><button type="button" data-ice-output="color" aria-pressed="false">ألوان الشعار</button></div></section>
     <div class="ice-outputs"><button type="button" class="primary" id="iceTestPrint">طباعة ورقة واحدة فقط</button><div class="ice-single-section"><label for="iceSectionChoice">القسم المطلوب<select id="iceSectionChoice"></select></label><button type="button" class="secondary" id="iceSectionPrint">طباعة قسم واحد فقط</button><small>عمود واحد بنفس المقاس على ورقة A4.</small></div><button type="button" class="print-button" id="icePrint">طباعة جميع الصفحات المحددة</button><button type="button" class="secondary" id="iceDownload">تنزيل PDF</button><p class="ice-save-note">ورق A4 عمودي · الحجم الفعلي 100% · دون ملاءمة الصفحة.</p></div>
   </aside><section class="ice-preview"><div class="ice-preview-bar"><div><h2>معاينة قائمة الأسعار</h2><p id="icePlanSummary"></p></div><span class="preview-badge" id="iceBrandBadge"></span></div><div class="ice-stage"><div class="ice-paper-frame" id="icePaperFrame"><div class="ice-paper-preview" id="icePreview"></div></div></div><div class="ice-page-controls"><button type="button" class="secondary" id="icePrev">السابق</button><span id="icePageNumber"></span><button type="button" class="secondary" id="iceNext">التالي</button></div><p class="ice-status" id="iceStatus" role="status" aria-live="polite"></p></section></div>
   <section class="ice-source"><div class="ice-source-head"><div><h2>أصناف الآيس كريم وأسعارها</h2><p id="iceSourceSummary">جارٍ تحميل الأسعار المرفقة…</p></div><label class="ice-upload">رفع ملف أسعار آخر<input id="iceFile" type="file" accept=".xlsx,.xls,.csv,.tsv" aria-label="رفع ملف أسعار الآيس كريم"></label></div>
-    <form id="iceEntryForm" class="ice-entry-form"><div class="ice-entry-heading"><h3>إضافة صنف جديد</h3><p>اكتب بيانات الصنف وسيظهر في القائمة جاهزًا للطباعة.</p></div><div class="ice-entry-fields">
+    <form id="iceEntryForm" class="ice-entry-form"><div class="ice-entry-heading"><h3>إضافة صنف جديد</h3><p>أدخل اسم الشركة مع اسم الصنف والسعر والباركود؛ تظهر الشركة أعلى القسم الخاص بأصنافها.</p></div><div class="ice-entry-fields">
       <label for="iceNewName">اسم الصنف<input id="iceNewName" required maxlength="180" placeholder="مثال: آيس كريم فانيليا 120 مل"></label>
       <label for="iceNewPrice">سعر البيع<input id="iceNewPrice" required inputmode="decimal" maxlength="12" dir="ltr" placeholder="0.00"></label>
-      <label for="iceNewSupplier">الشركة / المجموعة<input id="iceNewSupplier" required maxlength="80" list="iceSupplierOptions" placeholder="اختر شركة أو اكتب مجموعة جديدة"><datalist id="iceSupplierOptions"></datalist></label>
+      <label for="iceNewSupplier">اسم الشركة<input id="iceNewSupplier" required maxlength="80" list="iceSupplierOptions" placeholder="اختر شركة أو اكتب مجموعة جديدة"><datalist id="iceSupplierOptions"></datalist></label>
       <label for="iceNewUnit">الوحدة<input id="iceNewUnit" maxlength="40" value="حبة"></label>
       <label for="iceNewBarcode">باركود العبوة <small>اختياري</small><input id="iceNewBarcode" maxlength="40" inputmode="numeric" dir="ltr" placeholder="أدخل الباركود يدويًا"></label>
       <label for="iceNewCode">رقم الصنف <small>اختياري</small><input id="iceNewCode" maxlength="80" dir="ltr" placeholder="يُنشأ تلقائيًا إن تُرك فارغًا"></label>
@@ -137,7 +137,6 @@
     const choice = el('iceSectionChoice'), previousChoice = choice.value;
     choice.innerHTML = currentSections.map((section, index) => `<option value="${index}">القسم ${index + 1} — ${h(section.supplier)} (${section.items.length} أصناف)</option>`).join('');
     if ([...choice.options].some(option => option.value === previousChoice)) choice.value = previousChoice;
-    for (const b of root.querySelectorAll('[data-ice-layout]')) b.setAttribute('aria-pressed', String(b.dataset.iceLayout === data.layout));
     resize(); syncButtons();
   }
   function renderRows() {
@@ -291,7 +290,6 @@
   for (const b of root.querySelectorAll('[data-ice-brand]')) b.addEventListener('click', () => { data.brand = b.dataset.iceBrand; status(''); updateUrl(); save(); renderPreview(); });
   for (const b of root.querySelectorAll('[data-ice-lines]')) b.addEventListener('click', () => { data.perSection = Number(b.dataset.iceLines); data.page = 0; status(''); updateUrl(); save(); renderPreview(); });
   for (const b of root.querySelectorAll('[data-ice-output]')) b.addEventListener('click', () => { data.mono = b.dataset.iceOutput === 'mono'; status(''); updateUrl(); save(); renderPreview(); });
-  for (const b of root.querySelectorAll('[data-ice-layout]')) b.addEventListener('click', () => { data.layout = b.dataset.iceLayout; data.page = 0; status(''); updateUrl(); save(); renderPreview(); });
   el('iceSearch').addEventListener('input', () => { data.query = el('iceSearch').value; data.page = 0; renderRows(); renderPreview(); save(); });
   el('iceEntryForm').addEventListener('submit', event => {
     event.preventDefault(); if (busy || !loaded) return;
